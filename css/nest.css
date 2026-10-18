@@ -412,6 +412,15 @@ html[data-app="parents"] #notifBell{display:none}
 .activity-filter-bar { display:flex; flex-wrap:wrap; gap:6px; padding:0 22px 14px; border-bottom:1px solid var(--border-color); }
 .activity-details .activity-feed { max-height:380px; overflow-y:auto; }
 .reward-slot-badge { display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; padding:3px 8px; border-radius:999px; background:var(--primary-light); color:var(--primary); margin:4px 0 2px; }
+.reward-wardrobe-controls { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:12px 0 18px; }
+.reward-filter-pills { display:flex; flex-wrap:wrap; gap:6px; }
+#rewards-container .reward-wardrobe-sort { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--text-secondary); margin:0; }
+#rewards-container .reward-wardrobe-sort select { display:inline-block; width:auto; margin-top:0; padding:6px 12px; font-size:12px; border-radius:999px; background:var(--bg-card); min-height:32px; cursor:pointer; }
+.reward-wardrobe-group { margin-bottom:20px; }
+.reward-wardrobe-group-hdr { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:14px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--border-color); }
+.reward-wardrobe-group-hdr h4 { margin:0; font-size:15px; color:var(--text-primary); }
+.reward-wardrobe-group-hdr span { font-size:12px; color:var(--text-secondary); }
+.reward-wardrobe-empty { padding:24px; text-align:center; background:var(--bg-card); border:1px dashed var(--border-color); border-radius:16px; margin-bottom:12px; }
 .reward-home-milestones { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
 .reward-milestone-pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.55); color:var(--text-secondary); border:1px solid rgba(90,65,117,.12); }
 .reward-milestone-pill small { font-size:10px; opacity:.8; }
@@ -421,5 +430,7 @@ html[data-app="parents"] #notifBell{display:none}
   .nest-greeting-actions { align-items:flex-start; width:100%; }
   .nest-quick-actions { justify-content:flex-start; width:100%; }
   .activity-filter-bar { padding:0 18px 12px; }
+  .reward-wardrobe-controls { flex-direction:column; align-items:stretch; }
+  #rewards-container .reward-wardrobe-sort { justify-content:space-between; }
 }
 

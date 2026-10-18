@@ -298,3 +298,44 @@ test('shared family goals render greyed out when selected and in full colour cum
  assert.ok(svg.includes('home-layer-picnic is-unlocked'));
 });
 
+test('wardrobe groups by item type by default and supports filtering and sorting by stars',()=>{
+ const h=harness();
+ const ctx={window:{},escapeHtml:s=>String(s??''),data:{rewards:h.c.getRewards_(h.ss)},user:'Mikaela',isAdultUser:false};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('js/rewards-art.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync('js/rewards.js','utf8'),ctx);
+ const p={member:'Mikaela',species:'fox',name:'Pip',balance:10,owned:['glasses'],equipped:'glasses'};
+
+ // Default view: grouped by item type (Headwear, Eyewear, Outfits, Back gear, Soft toy companions)
+ const groupedHtml=ctx.rewardWardrobeHTML(p,['glasses'],false);
+ assert.ok(groupedHtml.includes('reward-wardrobe-group'));
+ assert.ok(groupedHtml.includes('<h4>Headwear</h4>'));
+ assert.ok(groupedHtml.includes('<h4>Eyewear</h4>'));
+ assert.ok(groupedHtml.includes('<h4>Outfits</h4>'));
+ assert.ok(groupedHtml.includes('<h4>Back gear</h4>'));
+ assert.ok(groupedHtml.includes('<h4>Soft toy companions</h4>'));
+
+ // Sort by stars ascending: cheapest item (glasses, 5 stars) comes before flower (6 stars) and crown (20 stars) comes last
+ vm.runInContext(`rewardWardrobeSort = 'stars-asc';`,ctx);
+ const ascHtml=ctx.rewardWardrobeHTML(p,['glasses'],false);
+ assert.ok(!ascHtml.includes('reward-wardrobe-group-hdr'));
+ const ascIds=[...ascHtml.matchAll(/data-accessory="([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(ascIds[0],'glasses');
+ assert.equal(ascIds[1],'flower');
+ assert.equal(ascIds[ascIds.length-1],'crown');
+
+ // Sort by stars descending: crown (20 stars) comes first
+ vm.runInContext(`rewardWardrobeSort = 'stars-desc';`,ctx);
+ const descHtml=ctx.rewardWardrobeHTML(p,['glasses'],false);
+ const descIds=[...descHtml.matchAll(/data-accessory="([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(descIds[0],'crown');
+ assert.equal(descIds[descIds.length-1],'glasses');
+
+ // Filter by companion slot: only the 3 soft toys are shown
+ vm.runInContext(`rewardWardrobeFilter = 'companion'; rewardWardrobeSort = 'stars-asc';`,ctx);
+ const companionHtml=ctx.rewardWardrobeHTML(p,['glasses'],false);
+ const companionIds=[...companionHtml.matchAll(/data-accessory="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(companionIds,['plush-cat','plush-dog','plush-dino']);
+});
+
+

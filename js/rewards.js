@@ -1,8 +1,76 @@
+const REWARD_SLOT_ORDER = ['head', 'eyes', 'body', 'back', 'companion'];
+let rewardWardrobeFilter = 'all';
+let rewardWardrobeSort = 'type';
 function rewardGoalArt(family) {
   return rewardHomeSVG(family || false);
 }
+function rewardItemSlot(item) {
+  return item?.slot || REWARD_ITEM_SLOTS[item?.id] || 'accessory';
+}
 function rewardSlotLabel(slot) {
   return { head: 'Headwear', eyes: 'Eyewear', body: 'Outfit', back: 'Back', companion: 'Soft toy' }[slot] || 'Accessory';
+}
+function rewardSlotGroupTitle(slot) {
+  return { head: 'Headwear', eyes: 'Eyewear', body: 'Outfits', back: 'Back gear', companion: 'Soft toy companions' }[slot] || 'Accessories';
+}
+function rewardShopCardHTML(item, p, currentEquipped, saving) {
+  const owned = p.owned.includes(item.id), wearing = currentEquipped.includes(item.id), pending = rewardPending.has(item.id), canBuy = p.balance >= item.cost;
+  const slot = rewardItemSlot(item);
+  const previewEquipped = wearing ? currentEquipped.join(',') : rewardEquippedList({ equipped: [...currentEquipped, item.id] }).join(',');
+  return `<article class="reward-shop-item">${rewardCompanionSVG({ ...p, equipped: previewEquipped }, 'small')}<span class="reward-slot-badge">${escapeHtml(rewardSlotLabel(slot))}</span><h4>${escapeHtml(item.name)}</h4><p>${escapeHtml(item.description)}</p>
+    <button class="btn ${wearing ? 'btn-g' : owned ? 'btn-s' : 'btn-p'} btn-sm" type="button" data-accessory="${item.id}" ${pending || (owned && saving) || (!owned && !canBuy) ? 'disabled' : ''}>${pending ? 'Saving…' : wearing ? 'Wearing · Take off' : owned ? 'Wear it' : 'Unlock · ★ ' + item.cost}</button>
+    ${!owned && !canBuy ? `<small>${item.cost - p.balance} more stars to go</small>` : '<small>' + (wearing ? 'Currently worn' : owned ? 'Yours to keep' : 'One-time unlock') + '</small>'}
+  </article>`;
+}
+function rewardWardrobeHTML(p, currentEquipped, saving) {
+  const catalog = data.rewards?.catalog || [];
+  const filters = [
+    { id: 'all', label: 'All' },
+    { id: 'owned', label: `Unlocked (${p.owned.length})` },
+    { id: 'head', label: 'Headwear' },
+    { id: 'eyes', label: 'Eyewear' },
+    { id: 'body', label: 'Outfits' },
+    { id: 'back', label: 'Back gear' },
+    { id: 'companion', label: 'Soft toys' }
+  ];
+  const filtered = catalog.filter(item => {
+    if (rewardWardrobeFilter === 'all') return true;
+    if (rewardWardrobeFilter === 'owned') return p.owned.includes(item.id);
+    return rewardItemSlot(item) === rewardWardrobeFilter;
+  });
+  const sorted = [...filtered].sort((a, b) => {
+    if (rewardWardrobeSort === 'stars-asc') return a.cost - b.cost || a.name.localeCompare(b.name);
+    if (rewardWardrobeSort === 'stars-desc') return b.cost - a.cost || a.name.localeCompare(b.name);
+    if (rewardWardrobeSort === 'owned') return (Number(p.owned.includes(b.id)) - Number(p.owned.includes(a.id))) || a.cost - b.cost || a.name.localeCompare(b.name);
+    const slotDiff = REWARD_SLOT_ORDER.indexOf(rewardItemSlot(a)) - REWARD_SLOT_ORDER.indexOf(rewardItemSlot(b));
+    return (slotDiff !== 0 ? slotDiff : a.cost - b.cost) || a.name.localeCompare(b.name);
+  });
+  const showGroups = rewardWardrobeSort === 'type' && (rewardWardrobeFilter === 'all' || rewardWardrobeFilter === 'owned');
+  let contentHTML = '';
+  if (!sorted.length) {
+    contentHTML = `<p class="reward-muted reward-wardrobe-empty">${rewardWardrobeFilter === 'owned' ? 'No unlocked items yet. Complete habits and tasks to earn stars for your first piece!' : 'No items match this filter.'}</p>`;
+  } else if (showGroups) {
+    const groups = REWARD_SLOT_ORDER.map(slot => ({
+      slot,
+      title: rewardSlotGroupTitle(slot),
+      items: sorted.filter(item => rewardItemSlot(item) === slot)
+    })).filter(g => g.items.length > 0);
+    contentHTML = groups.map(g => `<div class="reward-wardrobe-group">
+      <div class="reward-wardrobe-group-hdr"><h4>${escapeHtml(g.title)}</h4><span>${g.items.length} ${g.items.length === 1 ? 'item' : 'items'}</span></div>
+      <div class="reward-shop-grid">${g.items.map(item => rewardShopCardHTML(item, p, currentEquipped, saving)).join('')}</div>
+    </div>`).join('');
+  } else {
+    contentHTML = `<div class="reward-shop-grid">${sorted.map(item => rewardShopCardHTML(item, p, currentEquipped, saving)).join('')}</div>`;
+  }
+  return `<div class="reward-wardrobe-controls">
+    <div class="reward-filter-pills" role="group" aria-label="Filter wardrobe items">${filters.map(f => `<button type="button" class="activity-pill ${rewardWardrobeFilter === f.id ? 'active' : ''}" data-wardrobe-filter="${f.id}" aria-pressed="${rewardWardrobeFilter === f.id}">${escapeHtml(f.label)}</button>`).join('')}</div>
+    <label class="reward-wardrobe-sort"><span>Sort by</span><select id="reward-wardrobe-sort" aria-label="Sort wardrobe items">
+      <option value="type" ${rewardWardrobeSort === 'type' ? 'selected' : ''}>Item type (★ low to high)</option>
+      <option value="stars-asc" ${rewardWardrobeSort === 'stars-asc' ? 'selected' : ''}>Stars: Low to high</option>
+      <option value="stars-desc" ${rewardWardrobeSort === 'stars-desc' ? 'selected' : ''}>Stars: High to low</option>
+      <option value="owned" ${rewardWardrobeSort === 'owned' ? 'selected' : ''}>Unlocked first</option>
+    </select></label>
+  </div>${contentHTML}`;
 }
 function rewardToggleEquipped(profile, itemId) {
   const current = rewardEquippedList(profile);
@@ -66,6 +134,8 @@ function resetRewards() {
   rewardHabitDrafts.clear();
   rewardPending.clear();
   rewardChecking.clear();
+  rewardWardrobeFilter = 'all';
+  rewardWardrobeSort = 'type';
   rewardLoadState={loading:false,error:''};
   clearTimeout(rewardCelebrationTimer);
   document.getElementById('reward-celebration').hidden = true;
@@ -127,15 +197,7 @@ function renderRewards() {
       </fieldset></form>
     </section>
     <section class="reward-collection"><div class="reward-section-heading"><h3>A little wardrobe</h3><p>Earn, choose, collect. Mix items across headwear, glasses, outfits, back gear, and soft toy companions.</p></div>
-      <div class="reward-shop-grid">${data.rewards.catalog.map(item => {
-        const owned = p.owned.includes(item.id), wearing = currentEquipped.includes(item.id), pending = rewardPending.has(item.id), canBuy = p.balance >= item.cost;
-        const slot = item.slot || REWARD_ITEM_SLOTS[item.id] || 'accessory';
-        const previewEquipped = wearing ? currentEquipped.join(',') : rewardEquippedList({ equipped: [...currentEquipped, item.id] }).join(',');
-        return `<article class="reward-shop-item">${rewardCompanionSVG({ ...p, equipped: previewEquipped }, 'small')}<span class="reward-slot-badge">${escapeHtml(rewardSlotLabel(slot))}</span><h4>${escapeHtml(item.name)}</h4><p>${escapeHtml(item.description)}</p>
-          <button class="btn ${wearing ? 'btn-g' : owned ? 'btn-s' : 'btn-p'} btn-sm" type="button" data-accessory="${item.id}" ${pending || (owned && saving) || (!owned && !canBuy) ? 'disabled' : ''}>${pending ? 'Saving…' : wearing ? 'Wearing · Take off' : owned ? 'Wear it' : 'Unlock · ★ ' + item.cost}</button>
-          ${!owned && !canBuy ? `<small>${item.cost - p.balance} more stars to go</small>` : '<small>' + (wearing ? 'Currently worn' : owned ? 'Yours to keep' : 'One-time unlock') + '</small>'}
-        </article>`;
-      }).join('')}</div>
+      ${rewardWardrobeHTML(p, currentEquipped, saving)}
       ${currentEquipped.length ? `<button type="button" class="btn btn-s btn-sm" id="reward-remove-accessory" ${saving ? 'disabled' : ''}>${currentEquipped.length > 1 ? 'Take all accessories off' : 'Take accessory off'}</button>` : ''}
     </section>
     <section class="reward-family"><div><span class="reward-eyebrow">EVERYONE CONTRIBUTES</span><h3>${escapeHtml(family.name || 'Our family garden')}</h3><p>${family.unlocked ? 'You reached this goal together! Every shared goal adds a permanent touch to our family home.' : 'Earn ' + family.goal + ' stars together to add this to our family home.'}</p><p class="reward-muted">Spending your stars keeps the family progress growing.</p></div>${rewardGoalArt(family)}
@@ -157,6 +219,14 @@ ${rewardRulesHTML()}`;
     const name = root.querySelector('#reward-name').value.trim();
     if (!name) return showError('Give your companion a name.');
     rewardMutation('profile', { note: 'save_companion', species, companion_name: name, equipped: p.equipped }, 'Your companion is ready.');
+  });
+  root.querySelectorAll('[data-wardrobe-filter]').forEach(btn => btn.addEventListener('click', () => {
+    rewardWardrobeFilter = btn.dataset.wardrobeFilter || 'all';
+    renderRewards();
+  }));
+  root.querySelector('#reward-wardrobe-sort')?.addEventListener('change', e => {
+    rewardWardrobeSort = e.target.value || 'type';
+    renderRewards();
   });
   root.querySelectorAll('[data-accessory]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.accessory;
