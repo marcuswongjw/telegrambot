@@ -228,3 +228,71 @@ test('family goal unlocks at its exact threshold and purchases preserve progress
  assert.equal(h.write({note:'buy_reward_item',item_id:'life-jacket'},child).status,'ok');
  assert.equal(h.c.getRewards_(h.ss).family.earned,40);assert.equal(h.c.getRewards_(h.ss).family.unlocked,true);
 });
+
+test('characters can wear multiple accessories in different slots and swap within the same slot',()=>{
+ const h=harness();for(let i=0;i<15;i++)complete(h,activity(h));
+ for(const itemId of ['glasses','life-jacket','sunhat','crown','backpack']){
+  assert.equal(h.write({note:'buy_reward_item',item_id:itemId},child).status,'ok');
+ }
+ // Equip glasses (eyes) + life-jacket (body) together
+ assert.equal(h.write({note:'save_companion',species:'otter',companion_name:'Pip',equipped:'glasses,life-jacket'},child).status,'ok');
+ assert.deepEqual(Array.from(profile(h).equippedItems),['glasses','life-jacket']);
+ assert.equal(profile(h).equipped,'glasses,life-jacket');
+
+ // Passing two items of the same slot (sunhat + crown) deduplicates to the latest in that slot while preserving other slots
+ assert.equal(h.write({note:'save_companion',species:'otter',companion_name:'Pip',equipped:'glasses,life-jacket,sunhat,crown'},child).status,'ok');
+ assert.deepEqual(Array.from(profile(h).equippedItems),['glasses','life-jacket','crown']);
+
+ // Reject unowned item in multi-item list
+ assert.equal(h.write({note:'save_companion',species:'otter',companion_name:'Pip',equipped:'glasses,cape'},child).status,'error');
+
+ // Verify frontend toggle helper and SVG rendering include both items
+ const ctx={window:{},escapeHtml:s=>String(s??''),data:{rewards:h.c.getRewards_(h.ss)},user:'Mikaela',isAdultUser:false};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('js/rewards-art.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync('js/rewards.js','utf8'),ctx);
+ const svg=ctx.rewardCompanionSVG({species:'otter',equipped:'glasses,life-jacket'});
+ assert.ok(svg.includes('#E6A45D')); // life-jacket fill
+ assert.ok(svg.includes('r="16"'));  // glasses lens frame
+ assert.equal(ctx.rewardToggleEquipped({equipped:'glasses,life-jacket',owned:['glasses','life-jacket','sunhat']},'sunhat'),'glasses,life-jacket,sunhat');
+ assert.equal(ctx.rewardToggleEquipped({equipped:'glasses,life-jacket,sunhat',owned:['glasses','life-jacket','sunhat','crown']},'crown'),'glasses,life-jacket,crown');
+ assert.equal(ctx.rewardToggleEquipped({equipped:'glasses,life-jacket',owned:['glasses','life-jacket']},'glasses'),'life-jacket');
+});
+
+test('shared family goals cumulatively add layers to the house illustration as stars grow',()=>{
+ const h=harness();
+ const ctx={window:{},escapeHtml:s=>String(s??''),data:{rewards:h.c.getRewards_(h.ss)},user:'Marcus',isAdultUser:true};
+ vm.createContext(ctx);
+ vm.runInContext(fs.readFileSync('js/rewards-art.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync('js/rewards.js','utf8'),ctx);
+
+ // At 0 stars, garden is previewed on the house
+ let family=h.c.getRewards_(h.ss).family;
+ assert.deepEqual(Array.from(family.unlockedGoals),[]);
+ let svg=ctx.rewardGoalArt(family);
+ assert.ok(svg.includes('reward-home-scene'));
+ assert.ok(!svg.includes('home-layer-garden'));
+ assert.ok(svg.includes('stroke-dasharray="4 7"'));
+
+ // Earn 80 stars -> garden (40) and reading (80) are both unlocked on the house
+ for(let i=0;i<16;i++)complete(h,activity(h));
+ assert.equal(h.write({note:'set_family_goal',goal_id:'picnic'}).status,'ok');
+ family=h.c.getRewards_(h.ss).family;
+ assert.equal(family.earned,80);
+ assert.deepEqual(Array.from(family.unlockedGoals),['garden','reading']);
+ svg=ctx.rewardGoalArt(family);
+ assert.ok(svg.includes('home-layer-garden'));
+ assert.ok(svg.includes('home-layer-reading'));
+ assert.ok(!svg.includes('home-layer-picnic'));
+
+ // Earn 40 more stars (120 total) -> garden, reading, and picnic are all unlocked on the same house
+ for(let i=0;i<8;i++)complete(h,activity(h));
+ family=h.c.getRewards_(h.ss).family;
+ assert.equal(family.earned,120);
+ assert.deepEqual(Array.from(family.unlockedGoals),['garden','reading','picnic']);
+ svg=ctx.rewardGoalArt(family);
+ assert.ok(svg.includes('home-layer-garden'));
+ assert.ok(svg.includes('home-layer-reading'));
+ assert.ok(svg.includes('home-layer-picnic'));
+});
+

@@ -446,39 +446,16 @@ function renderSchoolHome() {
       </div>
     </div>` : '';
 
-  // Meaghan's open work is always on the parent radar; Mikaela stays self-serve unless she asks or is overdue.
-  const meaghanTogether = isAdultUser ? tasks.filter(t =>
-    t.assignee === 'Meaghan' && t.status !== 'Done' && t.status !== 'Needs help' && (!t.dueRaw || t.dueRaw <= day)
-  ) : [];
-  const meaghanBannerHtml = meaghanTogether.length ? `
-    <div class="school-help-banner">
-      <div class="school-help-banner-hdr">
-        <span style="font-size:18px;">🩰</span>
-        <div>
-          <strong>Meaghan’s day — together with you</strong>
-          <p style="margin:2px 0 0;font-size:12px;color:#8d5800;">${meaghanTogether.length} item${meaghanTogether.length > 1 ? 's' : ''} still open</p>
-        </div>
-      </div>
-      <div class="school-help-banner-list">
-        ${meaghanTogether.map(t => `
-          <div class="school-help-banner-item">
-            <div class="school-help-banner-info">
-              <div style="font-weight:600;">${escapeHtml(t.task)}</div>
-              ${t.dueRaw ? `<small style="color:#a06a12;">Due ${fmtDate(t.dueRaw)}</small>` : ''}
-            </div>
-            <button class="btn btn-s" data-school-done="${escapeHtml(t.id)}" style="background:#fff;border-color:#dec486;color:#77500c;">Mark done</button>
-          </div>
-        `).join('')}
-      </div>
-    </div>` : '';
+  const parentNoticeTasks = isAdultUser ? tasks.filter(t => (t.sourceId || t.kind) && ['Marcus', 'Eleanor', 'Everyone'].includes(t.assignee) && t.status !== 'Done')
+    .sort((a, b) => (a.assignee === user ? 0 : a.assignee === 'Everyone' ? 1 : 2) - (b.assignee === user ? 0 : b.assignee === 'Everyone' ? 1 : 2)) : [];
 
   hub.innerHTML = `
     ${isAdultUser ? `
-      <div class="school-intro">
+      <div class="school-intro school-intro-compact">
         <div>
           <span class="school-eyebrow">THE FAMILY INBOX</span>
-          <h2>A message in. A plan out.</h2>
-          <p>School notices, activity messages, things to remember. Drop them here and we’ll help you make a plan.</p>
+          <h2>Turn a school notice into a plan</h2>
+          <p>Paste a message or photo and we’ll pull out the dates, packing list, and tasks.</p>
         </div>
         <button class="btn btn-p" id="school-open">Add a message</button>
       </div>
@@ -492,12 +469,11 @@ function renderSchoolHome() {
             </button>`).join('')}
         </div>` : ''}
       ${helpBannerHtml}
-      ${meaghanBannerHtml}
     ` : ''}
 
     <div class="school-day-heading">
       <div>
-        <h2>${isAdultUser ? 'Little people, big days' : (user === 'Mikaela' ? 'Mikaela’s day' : 'Meaghan’s day')}</h2>
+        <h2>${isAdultUser ? 'Kids’ daily plans' : (user === 'Mikaela' ? 'Mikaela’s day' : 'Meaghan’s day')}</h2>
         <span class="school-day-sub">${dayLabel} · ${weekday}${!isAdultUser && user === 'Meaghan' ? ' · together with Mom & Dad' : !isAdultUser && user === 'Mikaela' ? ' · you’ve got this' : ''}</span>
       </div>
       <div class="school-day-pills">
@@ -604,34 +580,14 @@ function renderSchoolHome() {
     }).join('')}</div>
 
     ${isAdultUser ? `
-      ${(() => {
-        const parentEvents = (data.events || []).filter(e => e.dateRaw === day && (e.tags || []).some(t => t === 'Family' || t === 'Marcus' || t === 'Eleanor'));
-        if (!parentEvents.length) return '';
-        return `
-          <div class="school-parent-schedule" style="margin-top:20px;padding:16px;background:var(--bg-card);border:1px solid var(--border-color, #e2e8f0);border-radius:12px;">
-            <h3 style="margin-top:0;font-size:15px;color:var(--text, #1e293b);display:flex;align-items:center;gap:6px;">📅 Family & Parent Schedule · ${dayLabel}</h3>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-              ${parentEvents.map(e => `
-                <div class="school-day-event" style="border-left:3px solid #6366f1;padding-left:10px;">
-                  <strong>${escapeHtml(e.time)} · ${escapeHtml(e.title)}${(e.tags && e.tags.includes('Family')) ? ' <span style="font-size:11px;background:#e0f2fe;color:#0369a1;padding:2px 6px;border-radius:4px;font-weight:600;">Family</span>' : (e.tags && (e.tags.includes('Marcus') || e.tags.includes('Eleanor'))) ? ` <span style="font-size:11px;background:#f3e8ff;color:#6b21a8;padding:2px 6px;border-radius:4px;font-weight:600;">${e.tags.filter(t => t === 'Marcus' || t === 'Eleanor').join(', ')}</span>` : ''}</strong>
-                  ${e.location ? `<small style="display:block;color:#64748b;">📍 ${escapeHtml(e.location)}</small>` : ''}
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      })()}
-      ${(() => {
-        const parentTasks = tasks.filter(t => (t.sourceId || t.kind) && ['Marcus', 'Eleanor', 'Everyone'].includes(t.assignee) && t.status !== 'Done')
-          .sort((a, b) => (a.assignee === user ? 0 : a.assignee === 'Everyone' ? 1 : 2) - (b.assignee === user ? 0 : b.assignee === 'Everyone' ? 1 : 2));
-        if (!parentTasks.length) return '';
-        return `
+      ${parentNoticeTasks.length ? `
+        <details class="school-inbox school-parent-actions-collapse">
+          <summary>Parent notice tasks · ${parentNoticeTasks.length}</summary>
           <div class="school-parent-actions">
-            <h3>${escapeHtml(user)} — your actions & tasks</h3>
-            ${parentTasks.map(t => schoolTaskCard(t, day)).join('')}
+            ${parentNoticeTasks.map(t => schoolTaskCard(t, day)).join('')}
           </div>
-        `;
-      })()}
+        </details>
+      ` : ''}
       ${plans.some(p => p.status === 'published') || data.schoolArchiveAvailable ? `
         <details class="school-inbox">
           <summary>Saved announcements</summary>

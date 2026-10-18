@@ -743,7 +743,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
       if(typeof updateCalendarStatus==='function')updateCalendarStatus();
       const h = new Date().getHours();
       const g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-      document.getElementById('greet').innerHTML = `<div class="nest-greeting-top"><div><span class="nest-kicker">${isAdultUser ? 'OUR FAMILY, TOGETHER' : 'YOUR LITTLE CORNER'}</span><h2>${g}, ${escapeHtml(user)}.</h2><p>${isAdultUser ? 'Let’s make a little room for a good day.' : 'Small steps today. Good things ahead.'}</p></div><span class="nest-date">${nestIcon('calendar')}${familyTodayDate().toLocaleDateString('en-SG',{weekday:'short',day:'numeric',month:'long'})}</span></div>`;
+      document.getElementById('greet').innerHTML = `<div class="nest-greeting-top"><div><span class="nest-kicker">${isAdultUser ? 'OUR FAMILY, TOGETHER' : 'YOUR LITTLE CORNER'}</span><h2>${g}, ${escapeHtml(user)}.</h2><p>${isAdultUser ? 'Here is what needs your attention today.' : 'Small steps today. Good things ahead.'}</p></div><div class="nest-greeting-actions"><span class="nest-date">${nestIcon('calendar')}${familyTodayDate().toLocaleDateString('en-SG',{weekday:'short',day:'numeric',month:'long'})}</span>${isAdultUser ? `<div class="nest-quick-actions"><button type="button" class="btn btn-sm btn-p" onclick="openM('m-todo')">+ Task</button><button type="button" class="btn btn-sm btn-s" onclick="openM('m-event')">+ Event</button><button type="button" class="btn btn-sm btn-s" onclick="openSchoolCapture()">📬 Notice</button></div>` : ''}</div></div>`;
 
       const summaryEl = document.getElementById('dash-summary');
       const membersEl = document.getElementById('dash-members');
@@ -779,7 +779,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
         return false;
       });
       document.getElementById('dash-summary').innerHTML = `
-        <div class="dash-stat" onclick="goTo('tasks')" style="cursor:pointer;"><span class="num">${needsYou.length}</span><span class="lbl">Needs a hand</span><small>Little things to take care of</small></div>
+        <div class="dash-stat" onclick="goTo('tasks')" style="cursor:pointer;"><span class="num">${needsYou.length}</span><span class="lbl">Needs a hand</span><small>Tasks for you or Meaghan</small></div>
         <div class="dash-stat" onclick="goTo('calendar')" style="cursor:pointer;"><span class="num">${data.calendarState === 'loading' ? '…' : data.calendarState === 'error' ? '—' : evsToday.length}</span><span class="lbl">On today</span><small>In the family calendar</small></div>
         <div class="dash-stat" onclick="goTo('calendar')" style="cursor:pointer;"><span class="num">${data.calendarState === 'loading' ? '…' : data.calendarState === 'error' ? '—' : evsTomorrow.length}</span><span class="lbl">Tomorrow</span><small>A little look ahead</small></div>
       `;
@@ -802,7 +802,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
       const tksToday = todos.filter(t => t.dueRaw && t.dueRaw <= tod && t.status !== 'Done' && t.status !== 'Deleted');
       document.getElementById('today-wrap').innerHTML = `
         <div class="card">
-          <div class="card-hdr"><span class="card-title">Today at a glance</span></div>
+          <div class="card-hdr"><span class="card-title">Today at a glance</span><button class="btn btn-sm btn-s" onclick="openM('m-todo')">+ Task</button></div>
           <div class="card-body">
             ${!evsToday.length && !tksToday.length ? `<div class="empty">${calendarEmptyMessage('Nothing scheduled for today.')}</div>` : ''}
             ${evsToday.map(e => `<div class="row" onclick="goTo('calendar')" style="cursor:pointer;"><div style="font-size:16px">📅</div><div class="row-main"><div class="row-title">${escapeHtml(e.title)}${(e.title && /\bEYE\b/.test(e.title) && !e.title.includes('End Year Exams')) ? ' <span class="badge b-amber" style="font-size:11px;font-weight:600;">End Year Exams</span>' : ''}</div><div class="row-sub">${escapeHtml(e.time)}${(e.tags||[]).length ? ' · ' + e.tags.map(escapeHtml).join(', ') : ''}</div></div></div>`).join('')}
@@ -824,10 +824,10 @@ function isParentApp(){return typeof document!=='undefined' && document.document
 
     function setActivityFilter(filter) {
       currentActivityFilter = filter;
-      renderActivityLog();
+      renderActivityLog(true);
     }
 
-    function renderActivityLog() {
+    function renderActivityLog(forceOpen) {
       const container = document.getElementById('dash-activity-wrap');
       if (!container) return;
       if (!isAdultUser) {
@@ -835,6 +835,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
         return;
       }
       container.style.display = '';
+      const wasOpen = Boolean(forceOpen || container.querySelector('details.activity-details')?.open);
 
       const list = Array.isArray(data.activityLog) ? data.activityLog : [];
       const filters = ['All', 'Tasks', 'Calendar', 'Habits', 'Expenses', 'Other'];
@@ -918,18 +919,23 @@ function isParentApp(){return typeof document!=='undefined' && document.document
         }).join('');
       }
 
+      const latestDesc = list[0]?.description ? `Latest: ${escapeHtml(list[0].description)}` : `${list.length} recent family updates`;
       container.innerHTML = `
-        <div class="card">
-          <div class="card-hdr" style="flex-wrap:wrap;gap:8px;">
-            <span class="card-title">Activity Feed</span>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              ${filters.map(f => `<button class="activity-pill ${currentActivityFilter === f ? 'active' : ''}" onclick="setActivityFilter('${f}')">${f}</button>`).join('')}
+        <details class="card activity-details" ${wasOpen ? 'open' : ''}>
+          <summary class="card-hdr activity-summary">
+            <div>
+              <span class="card-title">Activity Feed</span>
+              <small class="activity-summary-sub">${latestDesc}</small>
             </div>
+            <span class="badge b-purple">${list.length}</span>
+          </summary>
+          <div class="activity-filter-bar">
+            ${filters.map(f => `<button type="button" class="activity-pill ${currentActivityFilter === f ? 'active' : ''}" onclick="setActivityFilter('${f}')">${f}</button>`).join('')}
           </div>
           <div class="activity-feed">
             ${rowsHtml}
           </div>
-        </div>
+        </details>
       `;
     }
 

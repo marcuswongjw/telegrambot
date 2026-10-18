@@ -4,23 +4,45 @@
 // ============================================================
 var REWARD_SPECIES_ = ['fox', 'rabbit', 'bear', 'cat', 'turtle', 'dolphin', 'penguin', 'otter'];
 var REWARD_ITEMS_ = [
-  {id:'life-jacket',name:'Life jacket',cost:12,description:'Ready for adventures on the water.'},
-  { id: 'glasses', name: 'Reading glasses', cost: 5, description: 'For a curious little companion.' },
-  { id: 'sailing-cap', name: 'Sailing cap', cost: 8, description: 'Ready for a little adventure.' },
-  { id: 'ballet-bow', name: 'Ballet bow', cost: 8, description: 'A bow for your next happy dance.' },
-  { id: 'backpack', name: 'Little backpack', cost: 12, description: 'Small steps, big adventures.' },
-  {id:'sunhat',name:'Sunny hat',cost:10,description:'A little shade for sunny days.'},
-  {id:'scarf',name:'Cosy scarf',cost:10,description:'Wrapped up for a cosy day.'},
-  {id:'crown',name:'Star crown',cost:20,description:'Celebrate your steady little wins.'},
-  {id:'flower',name:'Garden flower',cost:6,description:'A tiny bloom from our family garden.'},
-  {id:'cape',name:'Superhelper cape',cost:18,description:'Every small act of kindness counts.'},
-  {id:'party-hat',name:'Party hat',cost:14,description:'Make an ordinary day a celebration.'}
+  {id:'life-jacket',name:'Life jacket',slot:'body',cost:12,description:'Ready for adventures on the water.'},
+  { id: 'glasses', name: 'Reading glasses', slot: 'eyes', cost: 5, description: 'For a curious little companion.' },
+  { id: 'sailing-cap', name: 'Sailing cap', slot: 'head', cost: 8, description: 'Ready for a little adventure.' },
+  { id: 'ballet-bow', name: 'Ballet bow', slot: 'head', cost: 8, description: 'A bow for your next happy dance.' },
+  { id: 'backpack', name: 'Little backpack', slot: 'back', cost: 12, description: 'Small steps, big adventures.' },
+  {id:'sunhat',name:'Sunny hat',slot:'head',cost:10,description:'A little shade for sunny days.'},
+  {id:'scarf',name:'Cosy scarf',slot:'body',cost:10,description:'Wrapped up for a cosy day.'},
+  {id:'crown',name:'Star crown',slot:'head',cost:20,description:'Celebrate your steady little wins.'},
+  {id:'flower',name:'Garden flower',slot:'head',cost:6,description:'A tiny bloom from our family garden.'},
+  {id:'cape',name:'Superhelper cape',slot:'back',cost:18,description:'Every small act of kindness counts.'},
+  {id:'party-hat',name:'Party hat',slot:'head',cost:14,description:'Make an ordinary day a celebration.'}
 ];
 var REWARD_GOALS_ = [
-  {id:'garden',name:'Our family garden',stars:40,emoji:'🌷'},
-  {id:'reading',name:'Our cosy reading corner',stars:80,emoji:'📚'},
-  {id:'picnic',name:'Our family picnic',stars:120,emoji:'🧺'}
+  {id:'garden',name:'Our family garden',stars:40,emoji:'🌷',description:'Bright blooms beside our front path.'},
+  {id:'reading',name:'Our cosy reading corner',stars:80,emoji:'📚',description:'A sunny reading bench and storybooks by the window.'},
+  {id:'picnic',name:'Our family picnic',stars:120,emoji:'🧺',description:'A checkered blanket and picnic basket on the lawn.'},
+  {id:'lights',name:'Our evening fairy lights',stars:160,emoji:'✨',description:'Warm string lights glowing along our roof and tree.'},
+  {id:'treehouse',name:'Our treetop lookout',stars:220,emoji:'🏡',description:'A wooden lookout and ladder nestled in the family tree.'}
 ];
+function normalizeEquipped_(raw, owned, strict) {
+  var parts = Array.isArray(raw) ? raw : toStr(raw).split(',');
+  var chosen = [];
+  parts.forEach(function(part) {
+    var id = toStr(part).trim();
+    if (!id) return;
+    var item = REWARD_ITEMS_.find(function(i) { return i.id === id; });
+    if (!item || (owned && owned.indexOf(id) === -1)) {
+      if (strict) throw new Error('Unlock this accessory before wearing it.');
+      return;
+    }
+    var slot = item.slot || id;
+    chosen = chosen.filter(function(existingId) {
+      var existing = REWARD_ITEMS_.find(function(i) { return i.id === existingId; });
+      return existingId !== id && (existing ? existing.slot : existingId) !== slot;
+    });
+    chosen.push(id);
+  });
+  return chosen;
+}
 var REWARD_MEMBERS_ = ['Marcus', 'Eleanor', 'Mikaela', 'Meaghan'];
 var COMPANION_DEFAULTS_ = {
   Marcus: { species: 'bear', name: 'Oak' }, Eleanor: { species: 'cat', name: 'Clover' },
@@ -47,14 +69,17 @@ function getRewards_Measured_(ss, savedRules) {
     var owned = entries.filter(function(r) { return r[2] === 'purchase'; }).map(function(r) { return toStr(r[4]); });
     var saved = profiles.find(function(r) { return r[0] === member; });
     var defaults = COMPANION_DEFAULTS_[member];
+    var equippedItems = saved ? normalizeEquipped_(saved[3], owned, false) : [];
     return { member: member, earned: earned, balance: balance, owned: owned,
       species: saved ? toStr(saved[1]) : defaults.species,
       name: saved ? toStr(saved[2]) : defaults.name,
-      equipped: saved && owned.indexOf(saved[3]) !== -1 ? toStr(saved[3]) : '' };
+      equipped: equippedItems.join(','),
+      equippedItems: equippedItems };
   });
   var selected = rewardRows_(ss,'FamilyGoal')[0];
   var goal = REWARD_GOALS_.find(function(g){return selected && g.id === selected[0];}) || REWARD_GOALS_[0];
-  return { members: members, catalog: REWARD_ITEMS_, species: REWARD_SPECIES_, goals: REWARD_GOALS_, family: { earned: familyStars, goal: goal.stars, unlocked: familyStars >= goal.stars, name: goal.name, goalId:goal.id, emoji:goal.emoji },
+  var unlockedGoals = REWARD_GOALS_.filter(function(g){return familyStars >= g.stars;}).map(function(g){return g.id;});
+  return { members: members, catalog: REWARD_ITEMS_, species: REWARD_SPECIES_, goals: REWARD_GOALS_, family: { earned: familyStars, goal: goal.stars, unlocked: familyStars >= goal.stars, name: goal.name, goalId:goal.id, emoji:goal.emoji, description:goal.description, unlockedGoals:unlockedGoals },
     rules: (savedRules || rewardRows_(ss, 'RewardRules')).filter(function(r){return r[0];}).map(function(r) { return { type: toStr(r[1]), sourceId: toStr(r[2]), stars: Number(r[3]) }; }) };
 }
 function rewardAward_(ss, type, sourceId, member, occurrence) {
@@ -123,10 +148,11 @@ function rewardHandleWrite_(data, ss, email, user) {
         rewardSheet_(ss, 'RewardLedger', ['ID', 'Member', 'Kind', 'Stars', 'Source or Item', 'Earned At']).appendRow([id, user, 'purchase', -item.cost, item.id, new Date()]);
       }
     } else if (note === 'save_companion') {
-      var species = toStr(data.species), name = toStr(data.companion_name).trim(), equipped = toStr(data.equipped);
+      var species = toStr(data.species), name = toStr(data.companion_name).trim();
       if (REWARD_SPECIES_.indexOf(species) === -1 || !name || name.length > 24) throw new Error('Choose a companion and a name of up to 24 characters.');
       var profile = getRewards_(ss).members.find(function(m) { return m.member === user; });
-      if (equipped && profile.owned.indexOf(equipped) === -1) throw new Error('Unlock this accessory before wearing it.');
+      var equippedItems = normalizeEquipped_(Array.isArray(data.equipped) ? data.equipped : toStr(data.equipped), profile.owned, true);
+      var equipped = equippedItems.join(',');
       var sheet = rewardSheet_(ss, 'Companions', ['Member', 'Species', 'Name', 'Equipped', 'Updated At']);
       var row = perfReadRows_(sheet).findIndex(function(r) { return r[0] === user; });
       var values = [user, species, schoolCell_(name), equipped, new Date()];

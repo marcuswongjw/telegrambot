@@ -141,8 +141,8 @@ body.dark-mode .b-blue,body.dark-mode .b-green,body.dark-mode .b-amber,body.dark
 #home-calendar-status { order:3; }
 .nest-home-lower { order:3; }
 #school-home { order:4; }
-#dash-activity-wrap { order:5; }
-#reward-home { order:6; }
+#reward-home { order:5; }
+#dash-activity-wrap { order:6; }
 
 .is-child #reward-home { order:2; }
 .is-child #school-home { order:3; }
@@ -398,3 +398,28 @@ html[data-app="parents"] #notifBell{display:none}
 .habit-member-options label { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--border,#e7e1ed); border-radius:12px; cursor:pointer; min-height:44px; }
 .habit-member-options input { width:18px; height:18px; accent-color:var(--primary,#79618c); }
 .habit-members-field small { display:block; margin-top:8px; }
+
+.nest-greeting-actions { display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+.nest-quick-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+.school-intro-compact { padding:16px 20px; border-radius:18px; }
+.school-intro-compact h2 { font-size:18px; margin:4px 0 2px; }
+.school-intro-compact p { font-size:12px; margin:0; color:var(--text-secondary); }
+.school-parent-actions-collapse { margin-top:14px; }
+.school-parent-actions-collapse .school-parent-actions { margin-top:10px; }
+.activity-details > summary { list-style:none; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.activity-details > summary::-webkit-details-marker { display:none; }
+.activity-summary-sub { display:block; font-size:12px; color:var(--text-secondary); font-weight:400; margin-top:2px; }
+.activity-filter-bar { display:flex; flex-wrap:wrap; gap:6px; padding:0 22px 14px; border-bottom:1px solid var(--border-color); }
+.activity-details .activity-feed { max-height:380px; overflow-y:auto; }
+.reward-slot-badge { display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; padding:3px 8px; border-radius:999px; background:var(--primary-light); color:var(--primary); margin:4px 0 2px; }
+.reward-home-milestones { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.reward-milestone-pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.55); color:var(--text-secondary); border:1px solid rgba(90,65,117,.12); }
+.reward-milestone-pill small { font-size:10px; opacity:.8; }
+.reward-milestone-pill.unlocked { background:var(--bg-card); color:var(--success,#2b7a4b); border-color:rgba(43,122,75,.28); }
+.reward-milestone-pill.current { border-color:var(--primary); color:var(--primary); background:var(--bg-card); }
+@media(max-width:720px) {
+  .nest-greeting-actions { align-items:flex-start; width:100%; }
+  .nest-quick-actions { justify-content:flex-start; width:100%; }
+  .activity-filter-bar { padding:0 18px 12px; }
+}
+
