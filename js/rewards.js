@@ -2,7 +2,7 @@ function rewardGoalArt(family) {
   return rewardHomeSVG(family || false);
 }
 function rewardSlotLabel(slot) {
-  return { head: 'Headwear', eyes: 'Eyewear', body: 'Outfit', back: 'Back' }[slot] || 'Accessory';
+  return { head: 'Headwear', eyes: 'Eyewear', body: 'Outfit', back: 'Back', companion: 'Soft toy' }[slot] || 'Accessory';
 }
 function rewardToggleEquipped(profile, itemId) {
   const current = rewardEquippedList(profile);
@@ -116,7 +116,6 @@ function renderRewards() {
   const family = data.rewards.family;
   const saving = rewardPending.has('profile');
   const currentEquipped = rewardEquippedList(p);
-  const goals = data.rewards.goals || [];
   root.innerHTML = `<div class="reward-page-heading"><div><span class="reward-eyebrow">OUR LITTLE NEST</span><h2>Companions & stars</h2><p>Celebrate the small things. Build something together.</p></div><span class="reward-wallet">★ ${p.balance}<small>your stars</small></span></div>
     <section class="reward-hero"><div class="reward-hero-art">${rewardCompanionSVG(p)}</div><div><h3>Meet ${escapeHtml(p.name)}</h3><p>${p.earned ? p.earned + ' stars earned through little everyday wins.' : 'Your companion is ready to share your first little win.'}</p>
       <p class="reward-muted">Stars unlock accessories. Every star earned also grows your family nest.</p></div></section>
@@ -127,7 +126,7 @@ function renderRewards() {
         <div class="reward-profile-actions"><label>Companion name<input id="reward-name" maxlength="24" required value="${escapeHtml(p.name)}"></label><button type="submit" class="btn btn-p">${saving ? 'Saving…' : 'Save companion'}</button></div>
       </fieldset></form>
     </section>
-    <section class="reward-collection"><div class="reward-section-heading"><h3>A little wardrobe</h3><p>Earn, choose, collect. Mix items across headwear, glasses, outfits, and back gear.</p></div>
+    <section class="reward-collection"><div class="reward-section-heading"><h3>A little wardrobe</h3><p>Earn, choose, collect. Mix items across headwear, glasses, outfits, back gear, and soft toy companions.</p></div>
       <div class="reward-shop-grid">${data.rewards.catalog.map(item => {
         const owned = p.owned.includes(item.id), wearing = currentEquipped.includes(item.id), pending = rewardPending.has(item.id), canBuy = p.balance >= item.cost;
         const slot = item.slot || REWARD_ITEM_SLOTS[item.id] || 'accessory';
@@ -140,17 +139,17 @@ function renderRewards() {
       ${currentEquipped.length ? `<button type="button" class="btn btn-s btn-sm" id="reward-remove-accessory" ${saving ? 'disabled' : ''}>${currentEquipped.length > 1 ? 'Take all accessories off' : 'Take accessory off'}</button>` : ''}
     </section>
     <section class="reward-family"><div><span class="reward-eyebrow">EVERYONE CONTRIBUTES</span><h3>${escapeHtml(family.name || 'Our family garden')}</h3><p>${family.unlocked ? 'You reached this goal together! Every shared goal adds a permanent touch to our family home.' : 'Earn ' + family.goal + ' stars together to add this to our family home.'}</p><p class="reward-muted">Spending your stars keeps the family progress growing.</p></div>${rewardGoalArt(family)}
-      ${goals.length ? `<div class="reward-home-milestones" aria-label="Home additions">${goals.map(g => {
-        const unlocked = family.earned >= g.stars || (Array.isArray(family.unlockedGoals) && family.unlockedGoals.includes(g.id)) || (family.goalId === g.id && family.unlocked);
-        const current = family.goalId === g.id;
-        return `<span class="reward-milestone-pill ${unlocked ? 'unlocked' : ''} ${current ? 'current' : ''}">${g.emoji} <strong>${escapeHtml(g.name)}</strong> <small>${unlocked ? '✓ Added to home' : g.stars + ' ★'}</small></span>`;
-      }).join('')}</div>` : ''}
       <div class="reward-family-members">${data.rewards.members.map(m => `<div>${rewardCompanionSVG(m, 'small')}<strong>${escapeHtml(m.member)}</strong><span>${m.earned} stars contributed</span></div>`).join('')}</div>
       <div class="reward-progress" role="progressbar" aria-label="Family goal progress" aria-valuenow="${Math.min(family.goal, family.earned)}" aria-valuemin="0" aria-valuemax="${family.goal}"><span style="width:${Math.min(100, family.earned / family.goal * 100)}%"></span></div><p class="reward-muted">${family.earned} / ${family.goal} stars earned together</p>
     </section>
     <p class="reward-footnote">One reward per task, or per habit each day. Older habit entries can be recorded but earn no stars. Earned stars and accessories stay with you when a log is removed.</p>`;
-  if(admin)root.innerHTML=`<div class="reward-page-heading"><div><span class="reward-eyebrow">PARENT CONTROLS</span><h2>Reward settings</h2><p>Choose stars for everyday activities and the next family goal.</p></div></div><button class="btn btn-s" onclick="goTo('rewards')">Back to companions</button>${rewardHabitRulesHTML()}    ${isAdultUser ? `<section class="reward-rule-settings"><h3>Our next family goal</h3><p class="reward-muted">Each shared milestone permanently adds a new detail to our family home illustration. Earned stars carry forward; choosing a goal does not spend them.</p><form id="family-goal-form"><label for="family-goal">Choose a goal</label><select id="family-goal">${(data.rewards.goals||[]).map(g=>`<option value="${g.id}" ${family.goalId===g.id?'selected':''}>${g.emoji} ${escapeHtml(g.name)} · ${g.stars} stars${family.earned>=g.stars?' (✓ Unlocked)':''}</option>`).join('')}</select><button class="btn btn-p" ${rewardPending.has('family-goal')?'disabled':''}>Save family goal</button></form></section>` : ''}
+  if(admin)root.innerHTML=`<div class="reward-page-heading"><div><span class="reward-eyebrow">PARENT CONTROLS</span><h2>Reward settings</h2><p>Choose stars for everyday activities and the next family goal.</p></div></div><button class="btn btn-s" onclick="goTo('rewards')">Back to companions</button>${rewardHabitRulesHTML()}    ${isAdultUser ? `<section class="reward-rule-settings"><h3>Our next family goal</h3><p class="reward-muted">Each shared milestone permanently adds a new detail to our family home illustration (shown greyed out until unlocked). Earned stars carry forward; choosing a goal does not spend them.</p><div id="family-goal-preview" class="reward-home-preview" style="margin:12px 0;max-width:460px;">${rewardGoalArt(family)}</div><form id="family-goal-form"><label for="family-goal">Choose a goal</label><select id="family-goal">${(data.rewards.goals||[]).map(g=>`<option value="${g.id}" ${family.goalId===g.id?'selected':''}>${g.emoji} ${escapeHtml(g.name)} · ${g.stars} stars${family.earned>=g.stars?' (✓ Unlocked)':''}</option>`).join('')}</select><button class="btn btn-p" ${rewardPending.has('family-goal')?'disabled':''}>Save family goal</button></form></section>` : ''}
 ${rewardRulesHTML()}`;
+  root.querySelector('#family-goal')?.addEventListener('change', e => {
+    const preview = root.querySelector('#family-goal-preview');
+    const chosenGoal = (data.rewards.goals || []).find(g => g.id === e.target.value);
+    if (preview && chosenGoal) preview.innerHTML = rewardGoalArt({ ...family, goalId: chosenGoal.id, goal: chosenGoal.stars, unlocked: family.earned >= chosenGoal.stars });
+  });
   root.querySelector('#family-goal-form')?.addEventListener('submit', e => {e.preventDefault();rewardMutation('family-goal',{note:'set_family_goal',goal_id:root.querySelector('#family-goal').value},'Family goal updated.');});
   root.querySelector('#reward-profile-form')?.addEventListener('submit', e => {
     e.preventDefault();

@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 cd "$(dirname "$0")/.."
 STAGING_DIR="$(mktemp -d /tmp/wongs-nest-family-gas.XXXXXX)"
 trap 'rm -rf "$STAGING_DIR"' EXIT

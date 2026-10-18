@@ -1,6 +1,7 @@
 #!/bin/bash
 # Push Code.js + gas domain modules and roll the existing web app deployment (GAS_URL stays the same).
 set -euo pipefail
+export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 cd "$(dirname "$0")/.."
 
 DEPLOYMENT_ID="$(node -e "console.log(require('./scripts/project-config.cjs').serviceConfig('parents').deploymentId)")"

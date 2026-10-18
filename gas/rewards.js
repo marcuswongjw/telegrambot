@@ -14,7 +14,10 @@ var REWARD_ITEMS_ = [
   {id:'crown',name:'Star crown',slot:'head',cost:20,description:'Celebrate your steady little wins.'},
   {id:'flower',name:'Garden flower',slot:'head',cost:6,description:'A tiny bloom from our family garden.'},
   {id:'cape',name:'Superhelper cape',slot:'back',cost:18,description:'Every small act of kindness counts.'},
-  {id:'party-hat',name:'Party hat',slot:'head',cost:14,description:'Make an ordinary day a celebration.'}
+  {id:'party-hat',name:'Party hat',slot:'head',cost:14,description:'Make an ordinary day a celebration.'},
+  {id:'plush-dog',name:'Soft toy dog',slot:'companion',cost:15,description:'A floppy-eared plush puppy to tag along by your side.'},
+  {id:'plush-cat',name:'Soft toy cat',slot:'companion',cost:15,description:'A cosy plush kitten curled up right beside you.'},
+  {id:'plush-dino',name:'Soft toy dinosaur',slot:'companion',cost:16,description:'A friendly little plush dino for big adventures.'}
 ];
 var REWARD_GOALS_ = [
   {id:'garden',name:'Our family garden',stars:40,emoji:'🌷',description:'Bright blooms beside our front path.'},

@@ -2,7 +2,8 @@
 const REWARD_ITEM_SLOTS = {
   'life-jacket': 'body', glasses: 'eyes', 'sailing-cap': 'head', 'ballet-bow': 'head',
   backpack: 'back', sunhat: 'head', scarf: 'body', crown: 'head',
-  flower: 'head', cape: 'back', 'party-hat': 'head'
+  flower: 'head', cape: 'back', 'party-hat': 'head',
+  'plush-dog': 'companion', 'plush-cat': 'companion', 'plush-dino': 'companion'
 };
 function rewardEquippedList(profile) {
   if (!profile) return [];
@@ -45,10 +46,13 @@ function rewardCompanionSVG(profile, size = 'large') {
     glasses: '<g stroke="#665080" stroke-width="4" fill="none"><circle cx="65" cy="82" r="16"/><circle cx="115" cy="82" r="16"/><path d="M81 82Q90 76 99 82M44 78 49 80M131 80 137 78"/></g>',
     'sailing-cap': '<g><path d="M53 52Q90 4 129 52Z" fill="#6F9893"/><path d="M48 50Q90 38 137 51L141 60H43Z" fill="#665080"/><path d="M90 29v13m-6-6h12" stroke="#FFF5E7" stroke-width="3"/></g>',
     'ballet-bow': '<g fill="#D59B9C" stroke="#755766" stroke-width="2"><path d="M104 45Q94 26 80 31L83 52Q96 52 104 45ZM104 45Q115 23 132 30L128 51Q112 54 104 45Z"/><circle cx="104" cy="44" r="7"/></g>',
-    backpack: '<g><path d="M47 128Q60 115 66 129L64 154H43Z" fill="#C89B4A"/><path d="M47 129Q40 103 60 104" stroke="#C89B4A" stroke-width="7" fill="none"/><path d="M46 137h15" stroke="#FFF5E7" stroke-width="3"/></g>'
+    backpack: '<g><path d="M47 128Q60 115 66 129L64 154H43Z" fill="#C89B4A"/><path d="M47 129Q40 103 60 104" stroke="#C89B4A" stroke-width="7" fill="none"/><path d="M46 137h15" stroke="#FFF5E7" stroke-width="3"/></g>',
+    'plush-dog': '<g class="reward-plush reward-plush-dog"><path d="M161 153q10-5 7-13" stroke="#C89B4A" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="148" cy="158" rx="14" ry="13" fill="#D9AB62"/><ellipse cx="148" cy="160" rx="8" ry="8" fill="#FFF5E7"/><ellipse cx="136" cy="138" rx="5" ry="11" transform="rotate(18 136 138)" fill="#8C6947"/><ellipse cx="160" cy="138" rx="5" ry="11" transform="rotate(-18 160 138)" fill="#8C6947"/><circle cx="148" cy="138" r="13" fill="#D9AB62"/><ellipse cx="148" cy="142" rx="7" ry="5" fill="#FFF5E7"/><circle cx="144" cy="136" r="2" fill="#34303D"/><circle cx="152" cy="136" r="2" fill="#34303D"/><circle cx="148" cy="140" r="2.2" fill="#34303D"/><path d="M145 152h6m-3-3v6" stroke="#BA7B68" stroke-width="1.5" stroke-linecap="round"/></g>',
+    'plush-cat': '<g class="reward-plush reward-plush-cat"><path d="M160 162q13-2 11-15t-6-7" stroke="#E09F7D" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="148" cy="158" rx="13" ry="13" fill="#E09F7D"/><ellipse cx="148" cy="160" rx="7" ry="8" fill="#FFF5E7"/><path d="M136 138 138 122 147 131ZM160 138 158 122 149 131Z" fill="#E09F7D"/><circle cx="148" cy="139" r="12" fill="#E09F7D"/><circle cx="144" cy="138" r="2" fill="#34303D"/><circle cx="152" cy="138" r="2" fill="#34303D"/><path d="M146 141h4l-2 2.5Z" fill="#D59B9C"/><path d="M134 140h6m16 0h6" stroke="#8C6947" stroke-width="1.4" stroke-linecap="round"/><path d="M142 149q6 4 12 0" stroke="#D59B9C" stroke-width="3" stroke-linecap="round" fill="none"/></g>',
+    'plush-dino': '<g class="reward-plush reward-plush-dino"><path d="M158 161q13 1 14-9-6-2-11 1" fill="#779C96"/><path d="M146 123l4-5 3 6m2 3 5-3 1 6m1 4 5-2v6" fill="#E5BD55"/><ellipse cx="147" cy="157" rx="14" ry="14" fill="#779C96"/><ellipse cx="145" cy="158" rx="8" ry="9" fill="#E8DDB6"/><ellipse cx="146" cy="137" rx="13" ry="11" fill="#779C96"/><circle cx="142" cy="135" r="2" fill="#34303D"/><circle cx="150" cy="135" r="2" fill="#34303D"/><path d="M142 141q5 4 9 0" stroke="#34303D" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M142 153h6m-3-3v6" stroke="#BA7B68" stroke-width="1.5" stroke-linecap="round"/></g>'
   };
   const equippedList = rewardEquippedList(profile);
-  const layerOrder = ['cape', 'backpack', 'life-jacket', 'scarf', 'sunhat', 'sailing-cap', 'crown', 'party-hat', 'flower', 'ballet-bow', 'glasses'];
+  const layerOrder = ['cape', 'backpack', 'life-jacket', 'scarf', 'sunhat', 'sailing-cap', 'crown', 'party-hat', 'flower', 'ballet-bow', 'glasses', 'plush-dog', 'plush-cat', 'plush-dino'];
   const accessory = layerOrder.filter(id => equippedList.includes(id)).map(id => accessoryArt[id] || '').join('');
   return `<svg class="reward-companion reward-companion-${size}" viewBox="0 0 180 190" role="img" aria-label="${escapeHtml(profile.name)} the ${escapeHtml(species)}${equippedList.length ? ', wearing an accessory' + (equippedList.length > 1 ? ' (' + equippedList.map(escapeHtml).join(', ') + ')' : '') : ''}">
     <ellipse cx="90" cy="174" rx="46" ry="7" fill="var(--primary)" opacity=".09"/>
@@ -87,25 +91,29 @@ function rewardHomeSVG(state) {
     ? ` with unlocked ${unlockedNames.join(', ')}${!unlockedSet.has(targetId) ? ', working toward ' + targetLabel : ''}`
     : ` waiting for its ${targetLabel}`;
 
-  const gardenArt = hasGarden
-    ? '<g class="home-layer-garden"><g stroke="#6F7861" stroke-width="3"><path d="M396 183v-29m22 33v-21m-48 16v-22m68 20v-24"/></g><g fill="#D59B9C"><circle cx="396" cy="150" r="10"/><circle cx="418" cy="163" r="8"/><circle cx="438" cy="156" r="9"/></g><circle cx="370" cy="157" r="9" fill="#C89B4A"/><g fill="#FFF5E7"><circle cx="396" cy="150" r="3"/><circle cx="418" cy="163" r="3"/><circle cx="438" cy="156" r="3"/><circle cx="370" cy="157" r="3"/></g></g>'
-    : (targetId === 'garden' ? '<path d="M368 182h72" stroke="#A4B397" stroke-width="4" stroke-linecap="round" stroke-dasharray="4 7"/>' : '');
+  const renderLayer = (id, unlocked, inner) => unlocked
+    ? `<g class="home-layer-${id} is-unlocked">${inner}</g>`
+    : (targetId === id ? `<g class="home-layer-${id} is-locked" style="filter:grayscale(1);opacity:.45">${inner}</g>` : '');
 
-  const readingArt = hasReading
-    ? '<g class="home-layer-reading"><rect x="195" y="117" width="23" height="25" rx="3" fill="#FCE8B2"/><rect x="182" y="156" width="46" height="8" rx="3" fill="#B58E67"/><path d="M188 164v18m34-18v18" stroke="#8C6947" stroke-width="4" stroke-linecap="round"/><rect x="186" y="149" width="16" height="7" rx="3" fill="#9C83B6"/><path d="M208 156v-10h14v10Z" fill="#779C96"/><path d="M210 146v-5h11v5Z" fill="#D59B9C"/><path d="M212 141v-4h9v4Z" fill="#E5BD55"/></g>'
-    : (targetId === 'reading' ? '<rect x="182" y="152" width="46" height="26" rx="5" fill="none" stroke="#B58E67" stroke-width="2.5" stroke-dasharray="4 5" opacity=".7"/>' : '');
+  const gardenArt = renderLayer('garden', hasGarden,
+    '<g stroke="#6F7861" stroke-width="3"><path d="M396 183v-29m22 33v-21m-48 16v-22m68 20v-24"/></g><g fill="#D59B9C"><circle cx="396" cy="150" r="10"/><circle cx="418" cy="163" r="8"/><circle cx="438" cy="156" r="9"/></g><circle cx="370" cy="157" r="9" fill="#C89B4A"/><g fill="#FFF5E7"><circle cx="396" cy="150" r="3"/><circle cx="418" cy="163" r="3"/><circle cx="438" cy="156" r="3"/><circle cx="370" cy="157" r="3"/></g>'
+  );
 
-  const picnicArt = hasPicnic
-    ? '<g class="home-layer-picnic"><polygon points="104,193 176,193 190,208 92,208" fill="#FAE3D3" stroke="#BA7B68" stroke-width="2"/><path d="M128 193l-6 15m28-15l2 15m-54-7h86" stroke="#D59B9C" stroke-width="2" opacity=".65"/><rect x="122" y="174" width="28" height="19" rx="4" fill="#C89B4A" stroke="#8C6947" stroke-width="2"/><path d="M128 174q8-11 16 0" fill="none" stroke="#8C6947" stroke-width="2.5"/><path d="M122 182h28" stroke="#FFF5E7" stroke-width="2"/><circle cx="163" cy="188" r="5" fill="#D59B9C"/><circle cx="111" cy="190" r="4" fill="#E5BD55"/></g>'
-    : (targetId === 'picnic' ? '<polygon points="104,193 176,193 190,208 92,208" fill="none" stroke="#BA7B68" stroke-width="2.5" stroke-dasharray="4 6" opacity=".7"/>' : '');
+  const readingArt = renderLayer('reading', hasReading,
+    '<rect x="195" y="117" width="23" height="25" rx="3" fill="#FCE8B2"/><rect x="182" y="156" width="46" height="8" rx="3" fill="#B58E67"/><path d="M188 164v18m34-18v18" stroke="#8C6947" stroke-width="4" stroke-linecap="round"/><rect x="186" y="149" width="16" height="7" rx="3" fill="#9C83B6"/><path d="M208 156v-10h14v10Z" fill="#779C96"/><path d="M210 146v-5h11v5Z" fill="#D59B9C"/><path d="M212 141v-4h9v4Z" fill="#E5BD55"/>'
+  );
 
-  const lightsArt = hasLights
-    ? '<g class="home-layer-lights"><path d="M105 96Q138 112 166 96Q212 110 260 96Q308 110 360 96" fill="none" stroke="#6F7861" stroke-width="1.8"/><g fill="#F6D365"><circle cx="122" cy="102" r="4"/><circle cx="148" cy="103" r="4"/><circle cx="186" cy="101" r="4"/><circle cx="215" cy="103" r="4"/><circle cx="244" cy="100" r="4"/><circle cx="278" cy="101" r="4"/><circle cx="310" cy="103" r="4"/><circle cx="340" cy="101" r="4"/></g></g>'
-    : (targetId === 'lights' ? '<path d="M105 96Q138 112 166 96Q260 112 360 96" fill="none" stroke="#C89B4A" stroke-width="2" stroke-dasharray="3 6" opacity=".75"/>' : '');
+  const picnicArt = renderLayer('picnic', hasPicnic,
+    '<polygon points="104,193 176,193 190,208 92,208" fill="#FAE3D3" stroke="#BA7B68" stroke-width="2"/><path d="M128 193l-6 15m28-15l2 15m-54-7h86" stroke="#D59B9C" stroke-width="2" opacity=".65"/><rect x="122" y="174" width="28" height="19" rx="4" fill="#C89B4A" stroke="#8C6947" stroke-width="2"/><path d="M128 174q8-11 16 0" fill="none" stroke="#8C6947" stroke-width="2.5"/><path d="M122 182h28" stroke="#FFF5E7" stroke-width="2"/><circle cx="163" cy="188" r="5" fill="#D59B9C"/><circle cx="111" cy="190" r="4" fill="#E5BD55"/>'
+  );
 
-  const treehouseArt = hasTreehouse
-    ? '<g class="home-layer-treehouse"><path d="M68 118v62m10-62v62m-10-48h10m-10 14h10m-10 14h10m-10 14h10" stroke="#8C6947" stroke-width="2.5" stroke-linecap="round"/><rect x="58" y="84" width="48" height="32" rx="4" fill="#C89B4A" stroke="#8C6947" stroke-width="2"/><path d="M52 86 82 64 112 86Z" fill="#BA7B68"/><rect x="76" y="94" width="12" height="14" rx="6" fill="#FCE8B2"/><path d="M54 116h56" stroke="#8C6947" stroke-width="4" stroke-linecap="round"/></g>'
-    : (targetId === 'treehouse' ? '<rect x="58" y="84" width="48" height="32" rx="4" fill="none" stroke="#8C6947" stroke-width="2" stroke-dasharray="4 5" opacity=".75"/>' : '');
+  const lightsArt = renderLayer('lights', hasLights,
+    '<path d="M105 96Q138 112 166 96Q212 110 260 96Q308 110 360 96" fill="none" stroke="#6F7861" stroke-width="1.8"/><g fill="#F6D365"><circle cx="122" cy="102" r="4"/><circle cx="148" cy="103" r="4"/><circle cx="186" cy="101" r="4"/><circle cx="215" cy="103" r="4"/><circle cx="244" cy="100" r="4"/><circle cx="278" cy="101" r="4"/><circle cx="310" cy="103" r="4"/><circle cx="340" cy="101" r="4"/></g>'
+  );
+
+  const treehouseArt = renderLayer('treehouse', hasTreehouse,
+    '<path d="M68 118v62m10-62v62m-10-48h10m-10 14h10m-10 14h10m-10 14h10" stroke="#8C6947" stroke-width="2.5" stroke-linecap="round"/><rect x="58" y="84" width="48" height="32" rx="4" fill="#C89B4A" stroke="#8C6947" stroke-width="2"/><path d="M52 86 82 64 112 86Z" fill="#BA7B68"/><rect x="76" y="94" width="12" height="14" rx="6" fill="#FCE8B2"/><path d="M54 116h56" stroke="#8C6947" stroke-width="4" stroke-linecap="round"/>'
+  );
 
   return `<svg class="reward-home-scene" viewBox="0 0 520 215" role="img" aria-label="A cozy family home${escapeHtml(ariaDesc)}">
     <ellipse cx="260" cy="187" rx="229" ry="24" fill="#A4B397" opacity=".25"/>
