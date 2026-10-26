@@ -122,10 +122,12 @@ test('an all-day calendar move reaches the real backend handler and survives ref
 });
 
 test('habit form retries a lost successful response without adding a second shared habit',async({page})=>{
- await page.evaluate(()=>{const request=gasRequest;let lost=false;gasRequest=async payload=>{const result=await request(payload);if(payload.note==='add_habit'&&!lost){lost=true;return {status:'error',message:'Response lost. Please retry.'};}return result;};openAddHabitModal();});
- await page.locator('#hab-name').fill('Retry shared reading');await page.locator('#hab-member input[value="Marcus"]').uncheck();await page.locator('#hab-member input[value="Mikaela"]').check();await page.locator('#hab-member input[value="Meaghan"]').check();
- await page.locator('#hab-submit').click();await expect(page.locator('#m-habit')).toHaveClass(/open/);await expect(page.locator('#hab-submit')).toBeEnabled();await expect(page.locator('#hab-name')).toHaveValue('Retry shared reading');
- await page.locator('#hab-submit').click();await expect(page.locator('#m-habit')).not.toHaveClass(/open/);expect(await page.evaluate(()=>data.habits.filter(h=>h.habit==='Retry shared reading').length)).toBe(1);
+ const name='Retry shared reading '+Date.now();
+ await page.evaluate(()=>{const request=gasRequest;let lost=false;gasRequest=async payload=>{const result=await request(payload);if(payload.note==='add_habit'&&!lost){lost=true;return {status:'error',message:'Response lost. Please retry.'};}if(payload.action==='get_family_core')await new Promise(r=>setTimeout(r,200));return result;};openAddHabitModal();});
+ await page.locator('#hab-name').fill(name);await page.locator('#hab-member input[value="Marcus"]').uncheck();await page.locator('#hab-member input[value="Mikaela"]').check();await page.locator('#hab-member input[value="Meaghan"]').check();
+ await page.locator('#hab-submit').click();await expect(page.locator('#m-habit')).toHaveClass(/open/);await expect(page.locator('#hab-submit')).toBeEnabled();await expect(page.locator('#hab-name')).toHaveValue(name);
+ await page.locator('#hab-submit').click();await expect(page.locator('#m-habit')).not.toHaveClass(/open/);await expect.poll(()=>page.evaluate(name=>data.habits.filter(h=>h.habit===name).length,name)).toBe(1);
+ await page.evaluate(()=>loadData());expect(await page.evaluate(name=>data.habits.filter(h=>h.habit===name).length,name)).toBe(1);
 });
 
 test('habit save during calendar loading recovers without a manual refresh',async({page})=>{
