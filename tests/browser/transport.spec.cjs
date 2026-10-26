@@ -13,7 +13,7 @@ async function wireTransport(page,hooks={}){
  return {calls,violations,breakCalendar:kind=>broken=kind};
 }
 test('production transport routes both apps, reminder setup and child writes through the configured endpoints',async({page})=>{
- const transport=await wireTransport(page);await page.goto('/?transport-preview=1');await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
+ const transport=await wireTransport(page);await page.goto('/?transport-preview=1');await expect(page.locator('#connection-status')).toContainText('Last refreshed');await page.evaluate(()=>goTo('calendar'));await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
  expect(await page.evaluate(()=>gasRequest===productionGasRequest)).toBe(true);
  expect(transport.calls).toEqual(expect.arrayContaining([{service:'family',action:'get_family_core',note:undefined},{service:'family',action:'get_family_calendar',note:undefined}]));
  const id=await page.evaluate(async()=>{const h=await gPost({note:'add_habit',habit:'Production transport '+Date.now(),members:['Meaghan']});await gPost({note:'configure_reminder_bridge',bridge_secret:'a'.repeat(64)});return h.id;});
@@ -25,37 +25,47 @@ test('production transport routes both apps, reminder setup and child writes thr
  expect(transport.violations).toEqual([]);expect(await page.evaluate(()=>fixtureErrors)).toEqual([]);
 });
 for(const failure of ['http','json'])test('production transport recovers from '+failure+' calendar responses without discarding the core',async({page})=>{
- const transport=await wireTransport(page);await page.goto('/?transport-preview=1');await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
+ const transport=await wireTransport(page);await page.goto('/?transport-preview=1');await expect(page.locator('#connection-status')).toContainText('Last refreshed');await page.evaluate(()=>goTo('calendar'));await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
  const stamp=await page.evaluate(()=>data.calendarRefreshedAt);transport.breakCalendar(failure);
- await page.locator('#home-calendar-status').getByRole('button',{name:'Refresh calendar',exact:true}).click();await expect(page.locator('#home-calendar-status')).toContainText('Calendar could not refresh');
+ await page.locator('#plan-calendar-status').getByRole('button',{name:'Refresh calendar',exact:true}).click();await expect(page.locator('#plan-calendar-status')).toContainText('Calendar could not refresh');
  expect(await page.evaluate(()=>({ready:!!data.rewards,stamp:data.calendarRefreshedAt}))).toEqual({ready:true,stamp});
- await page.locator('#home-calendar-status').getByRole('button',{name:'Retry calendar',exact:true}).click();await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');expect(transport.violations).toEqual([]);expect(await page.evaluate(()=>fixtureErrors)).toEqual([]);
+ await page.locator('#plan-calendar-status').getByRole('button',{name:'Retry calendar',exact:true}).click();await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');expect(transport.violations).toEqual([]);expect(await page.evaluate(()=>fixtureErrors)).toEqual([]);
 });
 
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve}};
-test('both production reads start together and early Calendar preparation survives a slower overview',async({page,request})=>{
+test('opening Plan during startup buffers its tasks behind a slower overview without sailing generation',async({page,request})=>{
  const tomorrow=new Date(Date.now()+86400000).toLocaleDateString('en-CA',{timeZone:'Asia/Singapore'});
  const saved=await request.post('/api',{data:{email:'marcuswongjw@gmail.com',action:'write',note:'add_event',operation_id:'parallel-browser-'+Date.now(),event_title:'Nat B Training parallel '+Date.now(),event_date:tomorrow,event_time:'13:30',event_member:'Mikaela'}});
  const created=await saved.json();expect(created.status).toBe('ok');
- const source='cal_natb_'+created.id.replace(/[^a-zA-Z0-9]/g,'_');
  const coreRead=deferred(),releaseCore=deferred();let calendarPayload,olderCorePayload;
+ let taskId;
  const transport=await wireTransport(page,{
   beforeFetch:async body=>{if(body.action==='get_family_calendar')await coreRead.promise;},
-  afterResponse:async(body,result)=>{if(body.action==='get_family_core'){olderCorePayload=result;coreRead.resolve();await releaseCore.promise;}else if(body.action==='get_family_calendar')calendarPayload=result;}
+  afterResponse:async(body,result)=>{if(body.action==='get_family_core'){
+   olderCorePayload=result;
+   const savedTask=await request.post('/api',{data:{email:'marcuswongjw@gmail.com',action:'write',note:'add_todo',todo_task:'Manual parallel task '+Date.now(),todo_assignee:'Mikaela'}});
+   const task=await savedTask.json();expect(task.status).toBe('ok');taskId=task.id;
+   coreRead.resolve();await releaseCore.promise;
+  }else if(body.action==='get_family_calendar')calendarPayload=result;}
  });
  await page.goto('/?transport-preview=1');
+ await expect.poll(()=>transport.calls.filter(c=>c.action==='get_family_core').length).toBe(1);
+ expect(transport.calls.some(c=>c.action==='get_family_calendar')).toBe(false);
+ await page.evaluate(()=>goTo('calendar'));
  await expect.poll(()=>transport.calls.filter(c=>c.action==='get_family_core'||c.action==='get_family_calendar').length).toBe(2);
  await expect.poll(()=>!!calendarPayload).toBe(true);
- expect(olderCorePayload.todos.filter(t=>t.sourceId.startsWith(source))).toHaveLength(0);
- expect(calendarPayload.todos.filter(t=>t.sourceId.startsWith(source))).toHaveLength(2);
+ expect(olderCorePayload.todos.filter(t=>t.id===taskId)).toHaveLength(0);
+ expect(calendarPayload.todos.filter(t=>t.id===taskId)).toHaveLength(1);
+ expect(calendarPayload.events.some(e=>e.id===created.id)).toBe(true);
+ expect(calendarPayload.todos.filter(t=>t.sourceId.startsWith('cal_natb_'))).toHaveLength(0);
  await expect(page.locator('#home-calendar-status')).toContainText('Refreshing calendar');
  expect(await page.evaluate(()=>data.todos)).toBeUndefined();
  await expect(page.locator('#top-progress-bar')).toHaveCSS('opacity','1');
  releaseCore.resolve();await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
- expect(await page.evaluate(source=>data.todos.filter(t=>t.sourceId.startsWith(source)).length,source)).toBe(2);
+ expect(await page.evaluate(id=>data.todos.filter(t=>t.id===id).length,taskId)).toBe(1);
  expect(await page.evaluate(()=>data.habits.length)).toBeGreaterThan(0);
  await expect(page.locator('#top-progress-bar')).toHaveCSS('opacity','0');
- expect(await page.evaluate(()=>exportNestPerformance().samples.filter(s=>s.endpoint==='family_ready'&&!s.counts.errors).length)).toBe(1);
+ expect(await page.evaluate(()=>exportNestPerformance().samples.filter(s=>s.endpoint==='calendar_ready'&&!s.counts.errors).length)).toBe(1);
  expect(transport.violations).toEqual([]);expect(await page.evaluate(()=>fixtureErrors)).toEqual([]);
 });
 
@@ -64,8 +74,25 @@ test('a stalled Calendar does not delay the visible overview or its independent 
  const transport=await wireTransport(page,{beforeFetch:async body=>{if(body.action==='get_family_calendar'&&++calendarRequests===1)await release.promise;}});
  await page.goto('/?transport-preview=1');
  await expect(page.locator('#connection-status')).toContainText('Last refreshed');
- await expect(page.locator('#home-calendar-status')).toContainText('Refreshing calendar');
+ expect(transport.calls.some(c=>c.action==='get_family_calendar')).toBe(false);
+ await page.locator('#home-calendar-status').getByRole('button',{name:'Open Family Plan',exact:true}).click();
+ await expect(page.locator('#plan-calendar-status')).toContainText('Refreshing calendar');
  expect(await page.evaluate(()=>!!data.rewards)).toBe(true);await expect(page.locator('#top-progress-bar')).toHaveCSS('opacity','1');
  release.resolve();await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
+ expect(transport.violations).toEqual([]);expect(await page.evaluate(()=>fixtureErrors)).toEqual([]);
+});
+
+
+test('Home, habits, companions and refresh send no Calendar request; each Plan entry loads once',async({page})=>{
+ const transport=await wireTransport(page);await page.goto('/?transport-preview=1');await expect(page.locator('#connection-status')).toContainText('Last refreshed');
+ await expect(page.locator('#home-calendar-status')).toContainText('Open Family Plan to load the calendar');
+ await expect(page.locator('#dash-summary .num')).toHaveText([/\d+/,'—','—']);await expect(page.locator('#dash-members')).not.toContainText('0 upcoming');
+ for(const screen of ['habits','rewards','home'])await page.evaluate(screen=>goTo(screen),screen);
+ await page.evaluate(()=>loadData());expect(transport.calls.filter(c=>c.action==='get_family_calendar')).toHaveLength(0);
+ await page.locator('#home-calendar-status').getByRole('button',{name:'Open Family Plan',exact:true}).click();
+ await expect(page.locator('#plan-calendar-status')).toContainText('Calendar last refreshed');expect(transport.calls.filter(c=>c.action==='get_family_calendar')).toHaveLength(1);
+ await page.evaluate(()=>goTo('calendar'));expect(transport.calls.filter(c=>c.action==='get_family_calendar')).toHaveLength(1);
+ await page.evaluate(()=>goTo('home'));await page.evaluate(()=>loadData());expect(transport.calls.filter(c=>c.action==='get_family_calendar')).toHaveLength(1);
+ await page.evaluate(()=>goTo('calendar'));await expect.poll(()=>transport.calls.filter(c=>c.action==='get_family_calendar').length).toBe(2);await expect(page.locator('#plan-calendar-status')).toContainText('Calendar last refreshed');
  expect(transport.violations).toEqual([]);expect(await page.evaluate(()=>fixtureErrors)).toEqual([]);
 });

@@ -184,47 +184,21 @@ test('edit_todo allows editing task details, respects child ownership', () => {
   assert.equal(found.assignee, 'Marcus');
 });
 
-test('Nat B Training generates packing checklist strictly 1 week in advance for previous day', () => {
+test('Nat B Training remains visible without automatically creating a packing checklist', () => {
   const h = harness();
-  const now = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-  // Event 4 days in future: should generate tasks for 3 days in future
-  const fourDays = new Date(now.getTime() + 4 * 24 * 3600 * 1000);
-  const fourDaysStr = fmt(fourDays);
-  const threeDaysStr = fmt(new Date(now.getTime() + 3 * 24 * 3600 * 1000));
-
-  // Event 14 days in future: should NOT generate tasks yet (> 7 days)
-  const fourteenDays = new Date(now.getTime() + 14 * 24 * 3600 * 1000);
-  const fourteenDaysStr = fmt(fourteenDays);
-
+  h.c.Date = class extends Date { constructor(...args) { super(...(args.length ? args : ['2026-10-25T04:00:00Z'])); } };
   const mockEvents = [
-    { id: 'ev_natb_soon', title: '[Mikaela] Nat B Training', dateRaw: fourDaysStr, time: '14:00' },
-    { id: 'ev_natb_far', title: '[Mikaela] Nat B Training', dateRaw: fourteenDaysStr, time: '14:00' }
+    { id: 'ev_natb_soon', title: '[Mikaela] Nat B Training', dateRaw: '2026-10-26', time: '14:00' },
+    { id: 'ev_natb_far', title: '[Mikaela] Nat B Training', dateRaw: '2026-11-08', time: '14:00' }
   ];
-
-  h.c.reconcileCalendarTasks_(h.ss, mockEvents);
-
-  const tasks = h.c.getTodos(h.ss, parent);
-  const soonTasks = tasks.filter(t => t.sourceId.startsWith('cal_natb_ev_natb_soon'));
-  const farTasks = tasks.filter(t => t.sourceId.startsWith('cal_natb_ev_natb_far'));
-
-  assert.equal(soonTasks.length, 2);
-  assert.equal(farTasks.length, 0); // Not created too far ahead of time
-
-  const bagTask = soonTasks.find(t => t.task.includes('sailing bag'));
-  const boxTask = soonTasks.find(t => t.task.includes('sailing box'));
-  assert.ok(bagTask);
-  assert.ok(boxTask);
-  assert.equal(bagTask.dueRaw, threeDaysStr); // Scheduled for previous day
-  assert.equal(boxTask.dueRaw, threeDaysStr);
-  assert.equal(bagTask.assignee, 'Mikaela');
-
-  // Idempotency: re-running sync does not duplicate
-  h.c.reconcileCalendarTasks_(h.ss, mockEvents);
-  const tasksAfter = h.c.getTodos(h.ss, parent);
-  assert.equal(tasksAfter.filter(t => t.sourceId.startsWith('cal_natb_ev_natb_soon')).length, 2);
+  h.c.getEvents = () => mockEvents;
+  for (let refresh = 0; refresh < 2; refresh++) {
+    const dashboard = h.c.getAllDashboardData(parent, 'family');
+    assert.equal(dashboard.events.length, 2);
+    assert.equal(dashboard.todos.length, 0);
+    assert.equal(dashboard.schoolTasks.length, 0);
+    assert.equal(h.sheets.ToDo.rows.length, 1);
+  }
 });
 
 test('EYE calendar entries and extraction mention End Year Exams', () => {

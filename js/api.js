@@ -119,21 +119,26 @@
     async function loadData() {
       const readyTiming=typeof startNestTiming==='function'?startNestTiming('core_ready','load'):null;
       const parent=typeof isParentApp==='function'&&isParentApp();
-      const familyTiming=!parent&&typeof startNestTiming==='function'?startNestTiming('family_ready','load'):null;
+      const calendarOnScreen=!parent&&section==='calendar';
+      const familyTiming=calendarOnScreen&&typeof startNestTiming==='function'?startNestTiming('family_ready','load'):null;
       if(typeof updateDeletionStatus==='function')updateDeletionStatus();
       const account = currentUserEmail, session = sessionGeneration, request = ++dashboardGeneration;
       const active=()=>account===currentUserEmail&&session===sessionGeneration&&request===dashboardGeneration;
       if(typeof setRewardLoadState==='function')setRewardLoadState(true);
       let releaseCore,coreSucceeded=false;
       const coreSettled=new Promise(resolve=>{releaseCore=resolve;});
+      if(!parent){
+        calendarCoreSettled=coreSettled;
+        // A refresh elsewhere supersedes an old Plan request without fetching Calendar.
+        if(!calendarOnScreen&&data.calendarState==='loading')data.calendarState=data.calendarRefreshedAt?'ready':'idle';
+      }
       let timer;
       try {
         const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve({status:'error',message:'The family server took too long to respond. Please try again.'}),45000);});
         const coreRequest=gasRequest({action:parent?'get_parent_dashboard':'get_family_core',archive_version:1});
-        if(!parent){
+        if(calendarOnScreen){
           data.calendarState='loading';renderCalendarLoadState();
-          // Fetch now; merge only after the overview settles so its older task rows cannot
-          // overwrite Calendar's reconciled task bundle. Writes/account changes invalidate both.
+          // Plan refreshes can fetch alongside core, but merge after it settles.
           hydrateFamilyCalendar(active,coreSettled).then(ready=>{
             if(familyTiming&&active())finishNestTiming(familyTiming,coreSucceeded&&ready);
           });
@@ -147,7 +152,7 @@
         if(typeof setRewardLoadState==='function')setRewardLoadState(false,r.rewards?.members?.some(p=>p.member===user)?'':'The server did not return your companion data. Please try again.');
         const needsCalendar = !Object.prototype.hasOwnProperty.call(r, 'events') && !parent;
         if (needsCalendar) {
-          r.events = data.events || []; r.calendarState = 'loading';
+          r.events = data.events || []; r.calendarState = data.calendarState || 'idle';
           r.calendarRefreshedAt=data.calendarRefreshedAt||null;r.preparationState=data.preparationState;
         } else if (!(typeof isParentApp==='function'&&isParentApp())&&Array.isArray(r.events)) {
           r.calendarState='ready';r.calendarRefreshedAt=Date.now();
@@ -167,19 +172,19 @@
       } finally { clearTimeout(timer);releaseCore(); }
     }
 
-    let calendarRequestGeneration=0;
+    let calendarRequestGeneration=0,calendarCoreSettled=Promise.resolve();
     function renderCalendarLoadState(){
       render(section);renderHome();
       if(typeof updateConnectionStatus==='function')updateConnectionStatus();
     }
     function setCalendarLoadError(){data.calendarState='error';renderCalendarLoadState();}
     async function retryFamilyCalendar(button) {
-      if(!currentUserEmail||(typeof isParentApp==='function'&&isParentApp())||data.calendarState==='loading'||navigator.onLine===false)return false;
+      if(!currentUserEmail||section!=='calendar'||(typeof isParentApp==='function'&&isParentApp())||data.calendarState==='loading'||navigator.onLine===false)return false;
       const account=currentUserEmail,session=sessionGeneration,request=dashboardGeneration;
       const active=()=>account===currentUserEmail&&session===sessionGeneration&&request===dashboardGeneration;
       const restoreFocus=button&&document.activeElement===button;
       data.calendarState='loading';renderCalendarLoadState();
-      const result=await hydrateFamilyCalendar(active);
+      const result=await hydrateFamilyCalendar(active,calendarCoreSettled);
       if(active()&&restoreFocus&&button.isConnected&&!button.disabled&&button.getClientRects().length&&(!document.activeElement||document.activeElement===document.body||document.activeElement===button))button.focus();
       return result;
     }
@@ -210,6 +215,12 @@
 
     function restartPendingCalendar(account, session) {
       if (account !== currentUserEmail || session !== sessionGeneration || data.calendarState !== 'loading') return;
+      if(section!=='calendar'){
+        calendarRequestGeneration++;
+        data.calendarState=data.calendarRefreshedAt?'ready':'idle';
+        renderCalendarLoadState();
+        return;
+      }
       const request = dashboardGeneration;
       hydrateFamilyCalendar(() => account === currentUserEmail && session === sessionGeneration && request === dashboardGeneration);
     }

@@ -117,8 +117,8 @@ test('habit form selects multiple people, edits assignment and limits logging to
  await expect.poll(()=>page.evaluate(id=>habitMembers(data.habits.find(h=>h.id===id)),id)).toEqual(['Mikaela']);
 });
 test('an all-day calendar move reaches the real backend handler and survives refresh',async({page})=>{
- const result=await page.evaluate(async()=>{const date=schoolToday(),next=schoolDayOffset(date,1);const created=await gPost({note:'add_event',event_title:'P1 all-day move',event_date:date,event_time:'',event_member:'Mikaela'});const moved=await gPost({note:'update_event_date',event_id:created.id,new_date:next});await loadData();return {created,moved,next,id:created.id};});
- expect(result.created.status).toBe('ok');expect(result.moved.status).toBe('ok');await expect.poll(()=>page.evaluate(id=>data.events.find(e=>e.id===id)?.dateRaw,result.id)).toBe(result.next);await page.reload();await expect(page.locator('#app-screen')).toHaveClass(/active/);await expect.poll(()=>page.evaluate(id=>data.events.find(e=>e.id===id)?.dateRaw,result.id)).toBe(result.next);
+ const result=await page.evaluate(async()=>{const date=schoolToday(),next=schoolDayOffset(date,1);const created=await gPost({note:'add_event',event_title:'P1 all-day move',event_date:date,event_time:'',event_member:'Mikaela'});const moved=await gPost({note:'update_event_date',event_id:created.id,new_date:next});await loadData();goTo('calendar');return {created,moved,next,id:created.id};});
+ expect(result.created.status).toBe('ok');expect(result.moved.status).toBe('ok');await expect.poll(()=>page.evaluate(id=>data.events.find(e=>e.id===id)?.dateRaw,result.id)).toBe(result.next);await page.reload();await expect(page.locator('#app-screen')).toHaveClass(/active/);await page.evaluate(()=>goTo('calendar'));await expect.poll(()=>page.evaluate(id=>data.events.find(e=>e.id===id)?.dateRaw,result.id)).toBe(result.next);
 });
 
 test('habit form retries a lost successful response without adding a second shared habit',async({page})=>{
@@ -132,7 +132,7 @@ test('habit save during calendar loading recovers without a manual refresh',asyn
  const result=await page.evaluate(async()=>{
   const original=gasRequest,calendar=[];
   gasRequest=payload=>payload.action==='get_family_calendar'?new Promise(resolve=>calendar.push(resolve)):original(payload);
-  await loadData();const initial=data.calendarState;
+  await loadData();goTo('calendar');const initial=data.calendarState;
   const saved=await gPost({note:'add_habit',habit:'Calendar loading regression',members:['Mikaela','Meaghan']});
   calendar[0]({events:[{id:'stale-calendar'}],todos:[]});await new Promise(r=>setTimeout(r,0));const pending=data.calendarState;
   calendar[1]({events:[],todos:[],completedTasks:[],schoolTasks:[]});await new Promise(r=>setTimeout(r,0));
@@ -145,14 +145,14 @@ test('habit save during calendar loading recovers without a manual refresh',asyn
 test('calendar freshness and retries stay separate from core in every view and retain old events on failure',async({page})=>{
  const stamp=await page.evaluate(async()=>{
   await gPost({note:'add_event',event_title:'Retained calendar event',event_date:schoolToday(),event_time:'10:00',event_member:'Mikaela'});
-  await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));
+  await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));
   data.calendarRefreshedAt=Date.now()-3600000;const stamp=data.calendarRefreshedAt;
   const request=gasRequest;window.calendarReads=[];window.coreReads=0;
   gasRequest=body=>{if(body.action==='get_family_calendar')return new Promise(resolve=>calendarReads.push(resolve));if(body.action==='get_family_core')coreReads++;return request(body);};
   await loadData();return stamp;
  });
  await expect(page.locator('#connection-status')).toContainText('Family details · Last refreshed');await expect(page.locator('#connection-status')).toContainText('Calendar refreshing');
- await expect(page.locator('#home-calendar-status')).toContainText('Showing the last calendar');await expect(page.locator('#home-calendar-status button')).toBeDisabled();
+ await expect(page.locator('#home-calendar-status')).toContainText('Showing the last calendar');await expect(page.locator('#plan-calendar-status button')).toBeDisabled();
  expect(await page.evaluate(()=>data.calendarRefreshedAt)).toBe(stamp);
  await page.evaluate(()=>calendarReads[0]({status:'error'}));await expect(page.locator('#home-calendar-status')).toContainText('Calendar could not refresh');
  await page.evaluate(()=>goTo('calendar'));
@@ -175,7 +175,7 @@ test('a child with a failed first calendar gets retry and no false clear-day or 
   const request=gasRequest;gasRequest=async body=>{
    if(body.action==='get_family_calendar')return {status:'error',message:'Calendar unavailable'};
    const r=await request(body);if(body.action==='get_family_core'){r.todos=[];r.schoolTasks=[];r.completedTasks=[];r.habits=[];r.habitLogs=[];}return r;
-  };await loadData();goTo('home');
+  };await loadData();goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('home');
  });
  await expect(page.locator('#home-calendar-status')).toContainText('Calendar events are not available yet');await expect(page.locator('#school-home')).not.toContainText('Clear day ahead');await expect(page.locator('#school-home')).toContainText('Your checklist is clear so far');
  await page.evaluate(()=>goTo('calendar'));
@@ -189,16 +189,16 @@ test('partial preparation failure keeps calendar freshness and offers a calendar
  await page.evaluate(async()=>{
   const request=gasRequest;window.calendarAttempts=0;window.preparationCoreReads=0;
   gasRequest=async body=>{if(body.action==='get_family_core')preparationCoreReads++;const r=await request(body);if(body.action==='get_family_calendar')r.preparationState=++calendarAttempts===1?'error':'ready';return r;};
-  await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('home');
+  await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));
  });
- await expect(page.locator('#home-calendar-status')).toContainText('Calendar last refreshed');await expect(page.locator('#home-calendar-status')).toContainText('Preparation tasks could not refresh');await expect(page.locator('#data-warning')).toBeVisible();
- await page.locator('#home-calendar-status').getByRole('button',{name:'Retry calendar',exact:true}).click();
- await expect(page.locator('#home-calendar-status')).not.toContainText('Preparation tasks could not refresh');await expect(page.locator('#home-calendar-status').getByRole('button',{name:'Refresh calendar',exact:true})).toBeEnabled();await expect(page.locator('#data-warning')).toBeHidden();
+ await expect(page.locator('#plan-calendar-status')).toContainText('Calendar last refreshed');await expect(page.locator('#plan-calendar-status')).toContainText('Preparation tasks could not refresh');await expect(page.locator('#data-warning')).toBeVisible();
+ await page.locator('#plan-calendar-status').getByRole('button',{name:'Retry calendar',exact:true}).click();
+ await expect(page.locator('#plan-calendar-status')).not.toContainText('Preparation tasks could not refresh');await expect(page.locator('#plan-calendar-status').getByRole('button',{name:'Refresh calendar',exact:true})).toBeEnabled();await expect(page.locator('#data-warning')).toBeHidden();
  expect(await page.evaluate(()=>({core:preparationCoreReads,calendar:calendarAttempts}))).toEqual({core:1,calendar:2});
 });
 
 test('partial school and preparation warnings keep healthy family screens usable and clear on logout',async({page})=>{
- await page.evaluate(async()=>{const request=gasRequest;gasRequest=async payload=>{const result=await request(payload);if(payload.action==='get_family_core'||payload.action==='get_family_calendar'){result.dataWarnings=['One school notice needs repair. Other family data is available.'];if(payload.action==='get_family_calendar')result.preparationState='error';}return result;};await loadData();});
+ await page.evaluate(async()=>{const request=gasRequest;gasRequest=async payload=>{const result=await request(payload);if(payload.action==='get_family_core'||payload.action==='get_family_calendar'){result.dataWarnings=['One school notice needs repair. Other family data is available.'];if(payload.action==='get_family_calendar')result.preparationState='error';}return result;};await loadData();goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));});
  await expect(page.locator('#data-warning')).toBeVisible();await expect(page.locator('#data-warning')).toContainText('One school notice needs repair');await expect(page.locator('#data-warning')).toContainText('preparation tasks could not refresh');
  await page.evaluate(()=>goTo('habits'));await expect(page.locator('#s-habits')).toHaveClass(/active/);await page.evaluate(()=>clearSessionState());await expect(page.locator('#data-warning')).toBeHidden();
 });
@@ -217,8 +217,8 @@ test('photo viewer and mobile drawer trap focus, close with Escape and restore t
  await page.evaluate(()=>{document.querySelector('#notifBell').focus();toggleMenuDrawer(true)});await expect(page.locator('#menu-drawer')).toHaveAttribute('role','dialog');await page.keyboard.press('Shift+Tab');expect(await page.evaluate(()=>!!document.activeElement.closest('#menu-drawer'))).toBe(true);await page.keyboard.press('Escape');await expect(page.locator('#menu-drawer')).not.toHaveClass(/open/);await expect(page.locator('#notifBell')).toBeFocused();
 });
 test('background deletion survives reload without a beacon and retries only after user confirmation',async({page})=>{
- const id=await page.evaluate(async()=>{const r=await gPost({note:'add_event',event_title:'Deferred delete regression',event_date:schoolToday(),event_member:'Mikaela'});await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));window.beaconCalls=0;navigator.sendBeacon=()=>{beaconCalls++;throw Error('Beacon unavailable')};delEvent(r.id);_flushPendingUndo(true);return r.id;});
- expect(await page.evaluate(()=>beaconCalls)).toBe(0);await page.reload();await expect(page.locator('#deletion-status')).toBeVisible();await expect.poll(()=>page.evaluate(id=>data.events.some(e=>e.id===id),id)).toBe(true);await page.getByRole('button',{name:'Retry deletion',exact:true}).click();await expect(page.locator('#deletion-status')).toBeHidden();await expect.poll(()=>page.evaluate(id=>data.calendarState==='ready'&&!data.events.some(e=>e.id===id),id)).toBe(true);
+ const id=await page.evaluate(async()=>{const r=await gPost({note:'add_event',event_title:'Deferred delete regression',event_date:schoolToday(),event_member:'Mikaela'});await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));window.beaconCalls=0;navigator.sendBeacon=()=>{beaconCalls++;throw Error('Beacon unavailable')};delEvent(r.id);_flushPendingUndo(true);return r.id;});
+ expect(await page.evaluate(()=>beaconCalls)).toBe(0);await page.reload();await expect(page.locator('#deletion-status')).toBeVisible();await page.evaluate(()=>goTo('calendar'));await expect.poll(()=>page.evaluate(id=>data.events.some(e=>e.id===id),id)).toBe(true);await page.getByRole('button',{name:'Retry deletion',exact:true}).click();await expect(page.locator('#deletion-status')).toBeHidden();await expect.poll(()=>page.evaluate(id=>data.calendarState==='ready'&&!data.events.some(e=>e.id===id),id)).toBe(true);
 });
 test('installed app shell starts offline with cached versioned assets and local Firebase SDKs',async({page,context})=>{
  await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);await context.setOffline(true);await page.reload();await expect(page.locator('#app-screen')).toHaveClass(/active/);await expect(page.locator('#connection-status')).toContainText('Offline');
@@ -228,7 +228,7 @@ test('installed app shell starts offline with cached versioned assets and local 
 test('Loading check shows real server stages and exports only numeric diagnostics',async({page})=>{
  await page.evaluate(async()=>{
   const original=fetch;window.fetch=(url,options)=>url===FAMILY_GAS_URL||url===GAS_URL?original('/api',{...options,body:JSON.stringify({...JSON.parse(options.body),email:currentUserEmail})}):original(url,options);
-  gasRequest=productionGasRequest;resetNestPerformance();await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('more');
+  gasRequest=productionGasRequest;resetNestPerformance();await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('more');
  });
  await page.getByRole('button',{name:'Loading check',exact:false}).click();await expect(page.locator('#m-loading-check')).toHaveClass(/open/);await expect(page.locator('#loading-check-body')).toContainText('Server: Family overview');await expect(page.locator('#loading-check-body')).toContainText('rows scanned');
  const report=await page.evaluate(()=>exportNestPerformance());expect(report.samples.some(s=>s.source==='server'&&s.counts.sheet_reads>0)).toBe(true);expect(report.samples.some(s=>s.source==='browser'&&s.stages.network)).toBe(true);expect(JSON.stringify(report)).not.toMatch(/marcuswong|mikaelawong|idToken|fixture-token|Pack school bag|Read for ten/);
@@ -251,7 +251,7 @@ test('completed tasks page on demand, preserve the page after failure, and clear
    const t=await gasRequest({action:'write',note:'add_todo',todo_task:'Archive regression '+i,todo_assignee:'Marcus'});
    await gasRequest({action:'write',note:'complete_todo',todo_id:t.id});
   }
-  await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('tasks');
+  await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('tasks');
  });
  await page.getByRole('button',{name:'Completed tasks',exact:true}).click();
  await expect(page.locator('#task-list')).toContainText('Showing 50 completed tasks');
@@ -279,7 +279,7 @@ test('older habit weeks load complete progress and notes browse on demand with f
  const id=await page.evaluate(async()=>{
   const h=await gasRequest({action:'write',note:'add_habit',habit:'Archive reading',members:['Mikaela'],schedule:'weekly',weekly_target:1});
   for(const date of ['2025-01-06','2024-12-30','2024-12-23'])await gasRequest({action:'write',note:'log_habit',habit_id:h.id,log_member:'Mikaela',date,notes:'Full archive notes '+date});
-  await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));habitViewDate='2025-01-08';goTo('habits');return h.id;
+  await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));habitViewDate='2025-01-08';goTo('habits');return h.id;
  });
  const card=page.locator('.habit-card').filter({hasText:'Archive reading'});
  await expect(card).toContainText('1 of 1 this week');await expect(card.locator('.habit-day.done')).toHaveCount(1);
@@ -303,7 +303,7 @@ test('saved announcements page summaries and fetch one full source with retry',a
    const d=await gasRequest({action:'write',note:'save_school_draft',plan:{title:'Archive notice '+i,child:'Mikaela',sourceText:'Original archived notice '+i,event:{enabled:false},tasks:[{title:'Archived school task '+i,kind:'homework',assignee:'Mikaela',due:'2025-01-08'}]}});
    await gasRequest({action:'write',note:'publish_school_draft',source_id:d.id,revision:d.revision});
   }
-  await loadData();while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('home');
+  await loadData();if(section!=='calendar')goTo('calendar');while(data.calendarState==='loading')await new Promise(r=>setTimeout(r,10));goTo('home');
  });
  expect(await page.evaluate(()=>data.schoolPlans.filter(p=>p.status==='published').length)).toBe(20);
  expect(await page.evaluate(()=>data.schoolPlans.filter(p=>p.status==='published').every(p=>p.summaryOnly&&!p.sourceText))).toBe(true);

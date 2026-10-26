@@ -2,13 +2,14 @@
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
 const source=require('./helpers/app-source.cjs').readAppSource();
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
-function fixture(){
+// Existing Calendar race regressions run with Family Plan open.
+function fixture(section='calendar'){
  const elements=new Map(), calls={closed:[],cleared:[],messages:[],renders:0};
  const values={'ev-title':'Class','ev-date':'2026-10-06','tk-title':'Pack','tk-id':'','tk-due':'','bd-name':'Birthday','bd-month':'10','bd-day':'6','bud-grp':'School','bud-amt':'10','fert-date':'2026-10-06','rc-name':'Fees','rc-amt':'10','rc-day':'5','ex-desc':'Lunch','ex-amt':'10','ex-date':'2026-10-06','tr-city':'Singapore','tr-country':'Singapore','tr-lat':'1','tr-lng':'103','tr-date':'2026-10-06','sch-child':'Mikaela','sch-act':'Ballet','sch-date':'2026-10-06'};
  const el=id=>{if(!elements.has(id))elements.set(id,{id,value:values[id]||'',innerHTML:'private',textContent:'',style:{},classList:{add(){},remove(){},toggle(){}},checked:id==='sch-add-checklist'});return elements.get(id);};
  const timers=new Map();let timerId=0;
  const authUser={email:'marcuswongjw@gmail.com',getIdToken:async()=> 'test-token'};
- const c=vm.createContext({console,Map,Set,Date,Promise,Blob,AbortSignal,pendingHabitLogs:new Set(),sessionGeneration:1,dashboardGeneration:0,currentUserEmail:authUser.email,user:'Marcus',isAdultUser:true,data:{events:[]},GROUPS:{},bucketList:[],memImageBase64:null,lastIdToken:'',schoolDay:'',timelineInterval:null,section:'home',toastT:null,selectedMember:null,selectedCheckinBattery:3,
+ const c=vm.createContext({console,Map,Set,Date,Promise,Blob,AbortSignal,pendingHabitLogs:new Set(),sessionGeneration:1,dashboardGeneration:0,currentUserEmail:authUser.email,user:'Marcus',isAdultUser:true,data:{events:[]},GROUPS:{},bucketList:[],memImageBase64:null,lastIdToken:'',schoolDay:'',timelineInterval:null,section,toastT:null,selectedMember:null,selectedCheckinBattery:3,
   ADULT_EMAILS:['marcuswongjw@gmail.com','eleanor.jiamin@gmail.com'],GAS_URL:'mock',firebase:{auth:()=>({currentUser:authUser,signOut:async()=>{}})},
   window:{addEventListener(){}},navigator:{},document:{getElementById:el,querySelectorAll:()=>[],addEventListener(){},body:{classList:{add(){},toggle(){}}}},
   setTimeout:f=>{timers.set(++timerId,f);return timerId},clearTimeout:id=>timers.delete(id),clearInterval(){},retrySafePayload:async p=>p,confirmOperation(){},resetMemorySession(){},resetReminders(){},resetRewards(){},schoolReset(){},stopMemoriesListener(){},setAdultAccess:v=>{c.isAdultUser=v},nestFilterChildData(){},buildDynamicSelectors(){},render(){calls.renders++},renderHome(){},renderCal(){},toast:(...a)=>calls.messages.push(a),showError:m=>calls.messages.push([m,true]),startProgressBar(){},finishProgressBar(){},escapeHtml:s=>s,
@@ -245,4 +246,28 @@ test('the progress bar stays visible until both requests finish and an old hide 
  c.startProgressBar();c.startProgressBar();c.finishProgressBar();assert.equal(bar.style.opacity,'1');assert.notEqual(bar.style.width,'100%');
  c.finishProgressBar();assert.equal(bar.style.width,'100%');c.startProgressBar();timers[0]();assert.equal(bar.style.opacity,'1');assert.equal(bar.style.width,'0%');
  c.finishProgressBar();timers[1]();assert.equal(bar.style.opacity,'0');c.startProgressBar();timers[2]();assert.equal(bar.style.opacity,'1');
+});
+
+
+test('Home startup and subsequent refreshes never request Calendar or mark an empty schedule ready',async()=>{
+ const h=fixture('home'),calls=[];h.c.gasRequest=async body=>{calls.push(body.action);return {todos:[{id:'task'}],habits:[{id:'habit'}],isAdult:true};};
+ assert.equal(await h.c.loadData(),true);assert.deepEqual(calls,['get_family_core']);assert.equal(h.c.data.calendarState,'idle');assert.equal(h.c.data.calendarRefreshedAt,null);
+ h.c.section='habits';await h.c.loadData();h.c.section='rewards';await h.c.gPost({note:'log_habit'});await h.c.loadData();
+ assert.equal(calls.includes('get_family_calendar'),false);assert.equal(await h.c.retryFamilyCalendar(),false);assert.equal(h.timers.size,0);
+});
+test('opening Plan during a pending Home overview buffers Calendar until that overview settles',async()=>{
+ const h=fixture('home'),core=defer(),calendar=defer(),calls=[];
+ h.c.gasRequest=body=>{calls.push(body.action);return body.action==='get_family_core'?core.promise:calendar.promise;};
+ const loading=h.c.loadData();assert.deepEqual(calls,['get_family_core']);h.c.section='calendar';const plan=h.c.retryFamilyCalendar();
+ calendar.resolve({events:[{id:'fresh'}],todos:[{id:'new-task'}]});await new Promise(r=>setImmediate(r));assert.equal(h.c.data.events.length,0);
+ core.resolve({todos:[{id:'old-task'}],isAdult:true});await loading;assert.equal(await plan,true);assert.equal(h.c.data.todos[0].id,'new-task');assert.equal(h.c.data.events[0].id,'fresh');
+});
+test('Home refresh preserves accepted calendar freshness without refetching, even after a failed Plan request',async()=>{
+ const h=fixture('home');h.c.data={events:[{id:'cached'}],calendarRefreshedAt:123,calendarState:'error'};const calls=[];h.c.gasRequest=async body=>{calls.push(body.action);return {todos:[],isAdult:true};};
+ await h.c.loadData();assert.deepEqual(calls,['get_family_core']);assert.equal(h.c.data.events[0].id,'cached');assert.equal(h.c.data.calendarRefreshedAt,123);assert.equal(h.c.data.calendarState,'error');
+});
+test('a save after leaving Plan invalidates pending calendar data without a background retry',async()=>{
+ const h=fixture(),pending=defer();let calendars=0;h.c.gasRequest=body=>body.action==='get_family_calendar'?(calendars++,pending.promise):Promise.resolve(body.action==='write'?{status:'ok'}:{todos:[],isAdult:true});
+ await h.c.loadData();h.c.section='habits';await h.c.gPost({note:'log_habit'});assert.equal(calendars,1);assert.equal(h.c.data.calendarState,'idle');
+ pending.resolve({events:[{id:'stale'}],todos:[]});await new Promise(r=>setImmediate(r));assert.equal(h.c.data.events.length,0);
 });

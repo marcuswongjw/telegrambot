@@ -97,7 +97,7 @@
     }
 
     function calendarEmptyMessage(message) {
-      return data.calendarState==='ready'?message:data.calendarState==='loading'?'Waiting for the calendar to refresh…':'Calendar events are unavailable. Use Retry calendar above.';
+      return data.calendarState==='ready'?message:data.calendarState==='loading'?'Waiting for the calendar to refresh…':!data.calendarState||data.calendarState==='idle'?'Open Family Plan to load the calendar.':'Calendar events are unavailable. Use Retry calendar above.';
     }
 
     function renderCalList() {

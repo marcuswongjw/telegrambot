@@ -13,7 +13,7 @@ function fixture(adult = true) {
   const elements=Object.fromEntries([...pages,...nav,...['fab','hav','hname','hdate','nest-current-page'].map(element)].map(e=>[e.id,e]));
   const renders=[],messages=[];
   const c=vm.createContext({window:{addEventListener(){}},document:{getElementById:id=>elements[id],querySelectorAll:q=>q==='.section'?pages:q.includes('nest-sidebar')?[]:nav},
-    section:'home',user:adult?'Marcus':'Mikaela',MEMBERS:[{name:adult?'Marcus':'Mikaela',emoji:'avatar'}],isAdultUser:adult,timelineInterval:null,
+    section:'home',user:adult?'Marcus':'Mikaela',MEMBERS:[{name:adult?'Marcus':'Mikaela',emoji:'avatar'}],isAdultUser:adult,timelineInterval:null,retryFamilyCalendar(){},
     location:{hash:'',search:'',assign:url=>messages.push(url)},URLSearchParams,savePreference(){},startMemoriesListener(){},stopMemoriesListener(){},render:id=>renders.push(id),toast:m=>messages.push(m)});
   vm.runInContext(fs.readFileSync(require.resolve('../js/habits.js'),'utf8'),c);
   vm.runInContext(fs.readFileSync(require.resolve('../js/nest.js'),'utf8'),c);

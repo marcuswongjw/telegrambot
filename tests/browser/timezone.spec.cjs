@@ -6,11 +6,11 @@ for(const {timezoneId,instant,today} of [
 ])test.describe(timezoneId,()=>{
  test.use({timezoneId});
  test('Home, habits and calendar share the Singapore day across year boundaries',async({page})=>{
-  await page.clock.setFixedTime(new Date(instant));await page.goto('/');await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
+  await page.clock.setFixedTime(new Date(instant));await page.goto('/');await expect(page.locator('#connection-status')).toContainText('Last refreshed');await page.evaluate(()=>goTo('calendar'));await expect.poll(()=>page.evaluate(()=>data.calendarState)).toBe('ready');
   const dates=await page.evaluate(()=>({school:schoolToday(),home:todayStr(),selected:selectedCalDayStr,year:calYear,month:calMonth}));
   expect(dates).toEqual({school:today,home:today,selected:today,year:Number(today.slice(0,4)),month:Number(today.slice(5,7))-1});
   await page.evaluate(today=>{
-   data.events=[{id:'timezone-event',title:'Singapore day event',dateRaw:today,date:fmtDate(today),time:'7:15 AM',tags:['Mikaela'],duration:1}];data.calendarState='ready';data.preparationState='ready';data.habits=[{id:'timezone-habit',habit:'Singapore daily reading',member:'Mikaela',schedule:'daily',state:'active'}];data.habitLogs=[];goTo('home');
+   data.events=[{id:'timezone-event',title:'Singapore day event',dateRaw:today,date:fmtDate(today),time:'7:15 AM',tags:['Mikaela'],duration:1}];data.calendarState='ready';data.preparationState='ready';const request=gasRequest;gasRequest=body=>body.action==='get_family_calendar'?Promise.resolve({events:data.events,preparationState:'ready'}):request(body);data.habits=[{id:'timezone-habit',habit:'Singapore daily reading',member:'Mikaela',schedule:'daily',state:'active'}];data.habitLogs=[];goTo('home');
   },today);
   await expect(page.locator('#today-wrap').locator('.card').first()).toContainText('Singapore day event');await expect(page.locator('#today-wrap').locator('.card').nth(1)).not.toContainText('Singapore day event');
   await page.evaluate(()=>goTo('habits'));await expect(page.locator('#habit-view-date')).toHaveValue(today);

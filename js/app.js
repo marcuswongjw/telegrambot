@@ -587,6 +587,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
         id = 'home';
       }
       if (!document.getElementById('s-' + id)) id = 'home';
+      const openingCalendar=id==='calendar'&&section!=='calendar';
       section = id;
       if(timelineInterval){ clearInterval(timelineInterval); timelineInterval=null; }
 
@@ -617,6 +618,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
       
       render(id);
       updateNestShell();
+      if(id==='calendar'&&(openingCalendar||!data.calendarState||data.calendarState==='idle'))retryFamilyCalendar();
     }
     function onFab() { if(document.getElementById('fab')._m) openM(document.getElementById('fab')._m); }
     function buildMore() {
@@ -768,6 +770,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
       const tom = localDateStr(tomDate);
       const events = data.events || [];
       const todos = data.todos || [];
+      const calendarKnown=!!data.calendarRefreshedAt||data.calendarState==='ready';
       const evsToday = events.filter(e => e.dateRaw === tod);
       const evsTomorrow = events.filter(e => e.dateRaw === tom);
       const needsYou = todos.filter(t => {
@@ -780,8 +783,8 @@ function isParentApp(){return typeof document!=='undefined' && document.document
       });
       document.getElementById('dash-summary').innerHTML = `
         <div class="dash-stat" onclick="goTo('tasks')" style="cursor:pointer;"><span class="num">${needsYou.length}</span><span class="lbl">Needs a hand</span><small>Tasks for you or Meaghan</small></div>
-        <div class="dash-stat" onclick="goTo('calendar')" style="cursor:pointer;"><span class="num">${data.calendarState === 'loading' ? '…' : data.calendarState === 'error' ? '—' : evsToday.length}</span><span class="lbl">On today</span><small>In the family calendar</small></div>
-        <div class="dash-stat" onclick="goTo('calendar')" style="cursor:pointer;"><span class="num">${data.calendarState === 'loading' ? '…' : data.calendarState === 'error' ? '—' : evsTomorrow.length}</span><span class="lbl">Tomorrow</span><small>A little look ahead</small></div>
+        <div class="dash-stat" onclick="goTo('calendar')" style="cursor:pointer;"><span class="num">${data.calendarState === 'loading' ? '…' : data.calendarState === 'error' || !calendarKnown ? '—' : evsToday.length}</span><span class="lbl">On today</span><small>${calendarKnown?'In the family calendar':'Open Family Plan'}</small></div>
+        <div class="dash-stat" onclick="goTo('calendar')" style="cursor:pointer;"><span class="num">${data.calendarState === 'loading' ? '…' : data.calendarState === 'error' || !calendarKnown ? '—' : evsTomorrow.length}</span><span class="lbl">Tomorrow</span><small>${calendarKnown?'A little look ahead':'Open Family Plan'}</small></div>
       `;
       const memberOrder = ['Mikaela', 'Meaghan', user, user === 'Marcus' ? 'Eleanor' : 'Marcus']
         .filter((m, i, arr) => m && m !== 'Everyone' && arr.indexOf(m) === i);
@@ -793,7 +796,7 @@ function isParentApp(){return typeof document!=='undefined' && document.document
         membersHtml += `
           <div class="dash-member" onclick="goToMember('${m}')" title="View tasks for ${m}">
             <span class="emoji">${m==='Marcus'?'👨':m==='Eleanor'?'👩':m==='Mikaela'?'⛵':'🩰'}</span>
-            <div class="info"><div class="name">${m}</div><div class="detail">${tasks.length} open tasks · ${memberEvents.length} upcoming${together}</div></div>
+            <div class="info"><div class="name">${m}</div><div class="detail">${tasks.length} open tasks · ${calendarKnown?memberEvents.length+' upcoming':'open Plan for schedule'}${together}</div></div>
             <span class="count">${tasks.length}</span>
           </div>
         `;

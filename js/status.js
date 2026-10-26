@@ -4,7 +4,7 @@ function calendarStatusText(){
  const previous=refreshed?' Showing the last calendar from '+refreshed+'.':' Calendar events are not available yet.';
  if(data.calendarState==='loading')return 'Refreshing calendar…'+previous;
  if(data.calendarState==='error')return 'Calendar could not refresh.'+previous;
- if(data.calendarState!=='ready')return 'Calendar has not refreshed yet.';
+ if(data.calendarState!=='ready')return 'Open Family Plan to load the calendar.';
  return (refreshed?'Calendar last refreshed '+refreshed+'.':'Calendar loaded.')+(data.preparationState==='error'?' Preparation tasks could not refresh. Please retry the calendar.':'');
 }
 function updateCalendarStatus(){
@@ -13,7 +13,10 @@ function updateCalendarStatus(){
   // Keep controls mounted so refreshes do not discard keyboard focus.
   if(!el.querySelector('[data-calendar-message]'))el.innerHTML='<p data-calendar-message role="status" aria-live="polite"></p><button type="button" class="btn btn-s btn-sm" onclick="retryFamilyCalendar(this)"></button>';
   el.querySelector('[data-calendar-message]').textContent=(offline?'Offline. ':'')+calendarStatusText();
-  const button=el.querySelector('button');button.textContent=loading?'Refreshing calendar…':data.calendarState==='ready'&&data.preparationState!=='error'?'Refresh calendar':'Retry calendar';button.disabled=offline||loading;
+  const button=el.querySelector('button'),plan=el.id==='plan-calendar-status';
+  button.setAttribute('onclick',plan?'retryFamilyCalendar(this)':"goTo('calendar')");
+  button.textContent=!plan?'Open Family Plan':loading?'Refreshing calendar…':data.calendarState==='ready'&&data.preparationState!=='error'?'Refresh calendar':!data.calendarState||data.calendarState==='idle'?'Load calendar':'Retry calendar';
+  button.disabled=plan&&(offline||loading);
   el.classList.toggle('calendar-status-error',data.calendarState==='error'||data.preparationState==='error');
  });
 }

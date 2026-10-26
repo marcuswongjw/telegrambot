@@ -1,38 +1,17 @@
-// Authoritative Calendar read and task reconciliation share the family writer lock.
+// Keep the existing Calendar readiness contract and family writer lock.
+// Calendar events no longer create or reconcile automatic sailing-packing tasks.
 function calendarPreparation_Measured_(ss, strict) {
   ss = ss || appSpreadsheet_();
   var lock = LockService.getScriptLock(), held = false, events;
   try {
     perfStage_('lock_wait',function(){lock.waitLock(30000);}); held = true;
     events = getEvents();
-    reconcileCalendarTasks_(ss, events);
     return {events:events, preparationState:'ready'};
   } catch (err) {
     if (strict) throw err;
     // Reading events can still succeed when preparation is temporarily unavailable.
     return {events:events || getEvents(), preparationState:'error'};
   } finally { if (held) lock.releaseLock(); }
-}
-
-function reconcileCalendarTasks_(ss,events){
-  var today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
-  var horizon=new Date(today+'T00:00:00Z');horizon.setUTCDate(horizon.getUTCDate()+7);var end=horizon.toISOString().slice(0,10);
-  var existing=ensureTodoIds_(ss),rows=perfReadRows_(existing),sources={},desired={};
-  rows.slice(1).forEach(function(r,i){if(r[8])sources[r[8]]={row:i+2,value:r};});
-  events.forEach(function(ev){if(!ev.id||!/nat b training/i.test(ev.title||'')||!/^\d{4}-\d{2}-\d{2}$/.test(ev.dateRaw||''))return;
-    var d=new Date(ev.dateRaw+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);var due=d.toISOString().slice(0,10),key='cal_natb_'+(ev.seriesId?schoolHash_(ev.id):toStr(ev.id).replace(/[^a-zA-Z0-9]/g,'_'));
-    [['bag','Pack sailing bag (life jacket, watch, clothes, rashguard, towel)'],['box','Pack sailing box (shoes, slippers)']].forEach(function(item){desired[key+'_'+item[0]]={task:item[1],due:due,eventDate:ev.dateRaw,title:ev.title,legacySource:ev.seriesId?'cal_natb_'+toStr(ev.seriesId).replace(/[^a-zA-Z0-9]/g,'_')+'_'+item[0]:''};});
-  });
-  Object.keys(desired).forEach(function(source){var plan=desired[source],old=sources[source],due=parseEventDate(plan.due,'');
-    var legacy=plan.legacySource&&sources[plan.legacySource];
-    if(!old&&legacy&&legacy.value[3]&&Utilities.formatDate(new Date(legacy.value[3]),Session.getScriptTimeZone(),'yyyy-MM-dd')===plan.due){
-      existing.getRange(legacy.row,9).setValue(source);legacy.value[8]=source;sources[source]=legacy;delete sources[plan.legacySource];old=legacy;
-    }
-    if(old){if(['Done','Deleted'].indexOf(old.value[5])<0){var oldDate=old.value[3]?Utilities.formatDate(new Date(old.value[3]),Session.getScriptTimeZone(),'yyyy-MM-dd'):'';if(oldDate!==plan.due)existing.getRange(old.row,4).setValue(due);}return;}
-    if(plan.eventDate<today||plan.eventDate>end)return;
-    existing.appendRow([new Date(),schoolCell_(plan.task),'Mikaela',due,'System','Open','',Utilities.getUuid(),source,'packing','Mikaela','Calendar: '+plan.title]);
-  });
-  rows.slice(1).forEach(function(r,i){if(!/^cal_natb_/.test(toStr(r[8]))||desired[r[8]]||['Done','Deleted'].indexOf(r[5])>=0)return;var due=r[3]?Utilities.formatDate(new Date(r[3]),Session.getScriptTimeZone(),'yyyy-MM-dd'):'';var yesterday=new Date(today+'T00:00:00Z');yesterday.setUTCDate(yesterday.getUTCDate()-1);if(due>=yesterday.toISOString().slice(0,10))existing.getRange(i+2,6).setValue('Deleted');});
 }
 
 function memberEvents_(events, verifiedEmail) {
